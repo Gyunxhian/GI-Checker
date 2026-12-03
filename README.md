@@ -115,7 +115,7 @@ flowchart TD
 * **GI 饮食结构分布环与流水**：`108.dp` 分段独立圆弧（`StrokeCap.Round`，零灰底轨道）展示低/中/高 GI 比例与餐次总数，底部按真实锁定时间 `recordDate` 倒序呈现历史记录。
 
 ### 3.3 其他支撑模块
-* **首页与个人中心**（[HomeScreen.kt](app/src/main/java/com/example/diabetesassistant/ui/screens/HomeScreen.kt)、[LifeScreen.kt](app/src/main/java/com/example/diabetesassistant/ui/screens/LifeScreen.kt)）：展示代谢指纹（个人实时 $k_{\text{user}}$、有效 ICR、BMI、累计校准次数）、每日配额四档 presets（`130g 严格` / `160g 稳健` / `210g 适度` / `260g 日常`，滑块范围 `50g–300g`）、主题外观切换与安全重置。
+* **首页与个人中心**（[HomeScreen.kt](app/src/main/java/com/example/diabetesassistant/ui/screens/HomeScreen.kt)、[LifeScreen.kt](app/src/main/java/com/example/diabetesassistant/ui/screens/LifeScreen.kt)）：展示代谢指纹（个人实时 `k_user`、有效 ICR、BMI、累计校准次数）、每日配额四档 presets（`130g 严格` / `160g 稳健` / `210g 适度` / `260g 日常`，滑块范围 `50g–300g`）、主题外观切换与安全重置。
 * **GI 智能顾问**（[AiAssistantScreen.kt](app/src/main/java/com/example/diabetesassistant/ui/screens/AiAssistantScreen.kt)、[PrivacyDataMasker.kt](app/src/main/java/com/example/diabetesassistant/domain/privacy/PrivacyDataMasker.kt)、[MedicalSearchProvider.kt](app/src/main/java/com/example/diabetesassistant/domain/search/MedicalSearchProvider.kt)）：端侧剥离姓名/ID/头像后组装脱敏代谢上下文，结合本地《中国2型糖尿病防治指南》/《ADA 临床标准》及轻量公开网络摘要，支持 DeepSeek `deepseek-chat` 常规问答与 `deepseek-reasoner` 思维链折叠流式渲染。
 
 ---
@@ -131,54 +131,73 @@ flowchart TD
 
 ### 4.2 211 三元组分计算与加权 GI 模型
 1. **食材净碳水计算**：
+
    $$\mathrm{CombinedCarbs}_{100g} = \max(0,\ \mathrm{BaseCarbs}_{100g} + \mathrm{CookingCorrection}_{100g})$$
-   若模型 Stage 2 直出有效 `carbs_g` 且通过防爆碳校验，则优先采用直出碳水，否则按 $\mathrm{CombinedCarbs}_{100g} \times \mathrm{Weight}_g / 100$ 结算。
+
+   若模型 Stage 2 直出有效 `carbs_g` 且通过防爆碳校验，则优先采用直出碳水，否则按 `CombinedCarbs_100g × Weight_g / 100` 结算。
 2. **烹饪方式修正值**（Room 表 `cooking_method_table`）：
    | 烹饪方式 | `蒸` / `煮` / `白灼` | `凉拌` / `煲汤` | `炒` / `烤` / `烧烤` | `爆炒` / `干煸` | `红烧` | `油炸` | `糖醋` |
    | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
    | **碳水修正 (g/100g)** | `0` | `+1` | `+2` | `+3` | `+5` | `+6` | `+8` |
 3. **211 线性质量守恒与动态加权 GI**（包含按主食比例同步缩放的手动补充主食，默认按精制主食 `GI = 72` 参与加权）：
+
    $$\mathrm{StapleTotal} = \left(\sum_{i \in \mathrm{Staple}} C_i + C_{\mathrm{manual}}\right) \cdot I_{\mathrm{staple}}$$
+
    $$\mathrm{OtherTotal} = \left(\sum_{j \in \mathrm{Veg}} C_j\right) \cdot I_{\mathrm{veg}} + \left(\sum_{k \in \mathrm{Meat}} C_k\right) \cdot I_{\mathrm{meat}}$$
+
    $$\mathrm{TotalCarbIntake} = \mathrm{StapleTotal} + \mathrm{OtherTotal}$$
+
    $$\mathrm{WeightedGI} = \mathrm{clamp}\left(\frac{\sum C_{\mathrm{dish,eaten}} \cdot GI_{\mathrm{dish}} + 72 \cdot C_{\mathrm{manual}} \cdot I_{\mathrm{staple}}}{\mathrm{TotalCarbIntake}},\ 0,\ 100\right)$$
-   同时，各菜品的估算脂肪 $F$ 与蛋白 $P$ 亦严格按对应分类摄入比例（$I_{\mathrm{staple}}, I_{\mathrm{veg}}, I_{\mathrm{meat}}$）缩放累加。
+
+   同时，各菜品的估算脂肪 `F` 与蛋白 `P` 亦严格按对应分类摄入比例（`I_staple`、`I_veg`、`I_meat`）缩放累加。
 
 ### 4.3 餐后 240 分钟 ΔG 血糖增量动力学模型
 相比传统直接用固定系数画光滑峰，新版 `GlucosePredictionEngine.predict()` 引入营养学交互动力学、生理时相与外源胰岛素阻尼：
 
-1. **脂肪/蛋白对非主食碳水的阻尼与有效血糖负荷 $GL_{\mathrm{eff}}$**：
+1. **脂肪/蛋白对非主食碳水的阻尼与有效血糖负荷 `GL_eff`**：
+
    $$w_{\mathrm{other}} = \mathrm{clamp}(0.55 - 0.005 \cdot F - 0.004 \cdot P,\ 0.30,\ 0.60)$$
+
    $$GL_{\mathrm{eff}} = \mathrm{StapleTotal} \cdot 1.0 + \mathrm{OtherTotal} \cdot w_{\mathrm{other}}$$
+
    > 医学含义：精制主食按 `1.0` 全额推升负荷；蔬菜与荤菜中的伴随碳水因纤维、脂质与蛋白包裹，升糖转化效率受到 `0.30–0.60` 阻尼。
 
-2. **胃排空延迟达峰时刻 $t_{\mathrm{peak}}$ 与形状参数 $\alpha$**：
+2. **胃排空延迟达峰时刻 `t_peak` 与形状参数 `α`**：
+
    $$t_{\mathrm{peak}} = \mathrm{clamp}(85 - 35 \cdot \frac{GI_{\mathrm{avg}}}{100} + 0.35 \cdot F + 0.15 \cdot P,\ 40,\ 140)$$
+
    $$\alpha = \mathrm{clamp}(3.0 - 1.3 \cdot \frac{GI_{\mathrm{avg}}}{100},\ 1.3,\ 3.0)$$
 
 3. **三大生理与治疗调制系数**：
-   * **进餐时段权重 $w_{\mathrm{time}}$**（纳入黎明现象生理节律，自动读取系统时间戳）：
+   * **进餐时段权重 `w_time`**（纳入黎明现象生理节律，自动读取系统时间戳）：
      * `05:00 – 10:30`（早餐黎明窗口）：`1.15f`
      * `10:30 – 16:30`（日间高敏窗口）：`1.00f`
      * `16:30 – 次日 05:00`（晚间/加餐窗口）：`1.05f`
-   * **当前生理状态乘积权重 $w_{\mathrm{stress}}$**（来自 `PhysiologicalStressTag.combinedFactor`，安全钳位 `[0.65f, 1.85f]`）：
+   * **当前生理状态乘积权重 `w_stress`**（来自 `PhysiologicalStressTag.combinedFactor`，安全钳位 `[0.65f, 1.85f]`）：
      | 生理状态标签 | 正常状态 | 刚运动完 | 饮酒后 | 高压力/焦虑 | 生理期/孕期 | 熬夜/缺觉 | 生病/发热 | 使用激素药 |
      | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
      | **内部倍率** | `1.00` | `0.80` | `0.85` | `1.15` | `1.15` | `1.20` | `1.25` | `1.35` |
-   * **外源胰岛素峰值阻尼 $\mathrm{damping}$**（当用户输入实际注射剂量 $D_{\mathrm{actual}} > 0$ 时激活，基于生理联动参考剂量 $D_{\mathrm{stressRef}} = \mathrm{TotalCarbIntake} / ICR_{\mathrm{eff}}$）：
+   * **外源胰岛素峰值阻尼 `damping`**（当用户输入实际注射剂量 `D_actual > 0` 时激活，基于生理联动参考剂量 `D_stressRef = TotalCarbIntake / ICR_eff`）：
+
      $$\mathrm{damping} = \mathrm{clamp}\left(1.12 - 0.32 \cdot \frac{D_{\mathrm{actual}}}{D_{\mathrm{stressRef}}},\ 0.55,\ 1.15\right)$$
 
-4. **归一化峰值 Gamma 血糖曲线与动态置信带**（$t \in [0, 239]$ 分钟，转换常数 $K = 0.05$）：
+4. **归一化峰值 Gamma 血糖曲线与动态置信带**（`t ∈ [0, 239]` 分钟，转换常数 `K = 0.05`）：
+
    $$A = GL_{\mathrm{eff}} \cdot \frac{GI_{\mathrm{avg}}}{100} \cdot 0.05 \cdot k_{\mathrm{user}} \cdot w_{\mathrm{time}} \cdot w_{\mathrm{stress}} \cdot \mathrm{damping}$$
+
    $$\Delta G(t) = A \cdot \left(\frac{t}{t_{\mathrm{peak}}}\right)^{\alpha} \cdot \exp\left(\alpha \cdot \left(1 - \frac{t}{t_{\mathrm{peak}}}\right)\right)$$
-   当 $t = t_{\mathrm{peak}}$ 时，形态核恒等于 $1.0$，峰值严格等于 $A$；若填写餐前基准 $G_0 \in [2.0, 25.0]$，同步映射绝对参照值 $G(t) = G_0 + \Delta G(t)$，并依据 VLM 估重置信度展开阴影包络带 $[\Delta G(1-h),\ \Delta G(1+h)]$（`HIGH`: `h=0.10`、`MEDIUM`: `h=0.15`、`LOW`: `h=0.25`）。
+
+   当 `t = t_peak` 时，形态核恒等于 `1.0`，峰值严格等于 `A`；若填写餐前基准 `G_0 ∈ [2.0, 25.0]`，同步映射绝对参照值 `G(t) = G_0 + ΔG(t)`，并依据 VLM 估重置信度展开阴影包络带 `[ΔG(1 - h), ΔG(1 + h)]`（`HIGH`: `h = 0.10`、`MEDIUM`: `h = 0.15`、`LOW`: `h = 0.25`）。
 
 ### 4.4 生理状态联动的胰岛素参考色带
-在 [InsulinBandCalculator.kt](app/src/main/java/com/example/diabetesassistant/domain/algorithm/InsulinBandCalculator.kt) 中，基准成人碳水系数为 `CARB_RATIO = 12 g/IU`，经个人倍率（$[0.25, 3.00]$，覆盖 `1:3 至 1:36` 临床全谱系）与当前生理状态系数 $w_{\mathrm{stress}}$ 实时调制：
+在 [InsulinBandCalculator.kt](app/src/main/java/com/example/diabetesassistant/domain/algorithm/InsulinBandCalculator.kt) 中，基准成人碳水系数为 `CARB_RATIO = 12 g/IU`，经个人倍率（`[0.25, 3.00]`，覆盖 `1:3 至 1:36` 临床全谱系）与当前生理状态系数 `w_stress` 实时调制：
+
 $$ICR_{\mathrm{eff}} = \mathrm{clamp}\left(\frac{12.0 \cdot \mathrm{carbRatioFactor}}{w_{\mathrm{stress}}},\ 3.0,\ 36.0\right)$$
+
 $$\mathrm{baseIU} = \mathrm{clamp}\left(\frac{\mathrm{TotalCarbIntake}}{ICR_{\mathrm{eff}}},\ \mathrm{minIU},\ \mathrm{maxIU}\right)$$
+
 * **四类剂型临床区间边界**（`InsulinRangeConstants`）：`速效 RAPID (1–20 IU)` · `短效 SHORT (2–25 IU)` · `中效 INTERMEDIATE (4–30 IU)` · `长效 LONG (6–40 IU)`。
-* **三段色带划分**：蓝色低负荷 $[\mathrm{minIU},\ 0.7 \cdot \mathrm{baseIU}]$ · 绿色常规参考 $[0.7 \cdot \mathrm{baseIU},\ 1.3 \cdot \mathrm{baseIU}]$ · 红色高负荷 $[1.3 \cdot \mathrm{baseIU},\ \mathrm{maxIU}]$。
+* **三段色带划分**：蓝色低负荷 `[minIU, 0.7 × baseIU]` · 绿色常规参考 `[0.7 × baseIU, 1.3 × baseIU]` · 红色高负荷 `[1.3 × baseIU, maxIU]`。
 
 ---
 
@@ -195,8 +214,8 @@ flowchart LR
 
 ### 5.1 第一级：营养数据防幻觉纠偏与历史数据自愈
 * **USDA 异常数值生物极值清洗（`NutritionRepositoryImpl.sanitizeCarbs`）**：对命中缓存或外部接口的结果实施物理极值拦截——纯蛋类（非蛋面/蛋糕）`> 5g/100g -> 1.1g`；纯肉水产（非包子/粉面）`> 5g/100g -> 0.2g`；冰粉/爱玉凝胶 `> 5g/100g -> 1.5g`；凉粉/凉皮/魔芋 `> 18g/100g -> 9.2g`；熟食海藻紫菜 `> 15g/100g -> 5.3g`，清洗后反向覆写修正数据库缓存。
-* **Stage 2 防爆碳截断**：在 `AnalyzeFoodUseCase` 中核对 Stage 2 模型直出的 `carbs_g`，若内置权威库密度 $\le 5\text{g}/100\text{g}$ 而模型输出高于 $2.5\times$ 预期或 $> 12\text{g}$，强制回拉至 `expected`。
-* **旧档加载期自愈（`loadRecord`）**：打开早期保存的餐食记录时，若检测到任一食材的内置权威值与当时缓存 `ingredientCarbsMap` 偏差 $> 3.0\text{g}/100\text{g}$，自动静默触发 `runRecalculation()` 用新算法修复重算。
+* **Stage 2 防爆碳截断**：在 `AnalyzeFoodUseCase` 中核对 Stage 2 模型直出的 `carbs_g`，若内置权威库密度 `≤ 5g/100g` 而模型输出高于预期 `2.5` 倍或 `> 12g`，强制回拉至 `expected`。
+* **旧档加载期自愈（`loadRecord`）**：打开早期保存的餐食记录时，若检测到任一食材的内置权威值与当时缓存 `ingredientCarbsMap` 偏差 `> 3.0g/100g`，自动静默触发 `runRecalculation()` 用新算法修复重算。
 
 ### 5.2 第二级：工程解析与时间统计边界纠偏
 * **Gson 缺省非空净化（`.sanitized()`）**：防止局部识别 JSON 缺少可选数组/字符串字段导致 Data Class `.copy()` 运行时异常。
@@ -208,7 +227,7 @@ flowchart LR
 * **即时调参联动**：点选生理标签或滑动 211 滑块时，以毫秒级纯粹端侧算力同步联动净碳水、加权 GI、ΔG 置信曲线与胰岛素色带参考基线。
 
 ### 5.4 第四级：双闭环 EMA 渐进式自校准引擎（核心闭环）
-在 [GlucosePredictionEngine.kt](app/src/main/java/com/example/diabetesassistant/domain/algorithm/GlucosePredictionEngine.kt) 中，学习率 $\eta = 0.20$，单步比值严格钳位于 $[0.82, 1.18]$（防止单餐偶然异常把长期档案大幅带偏），全局敏感度与碳水比分别守护在临床宽边界 $k_{\mathrm{user}} \in [0.30, 3.50]$ 与 $\mathrm{carbRatioFactor} \in [0.25, 3.00]$（`1:3 至 1:36`）。
+在 [GlucosePredictionEngine.kt](app/src/main/java/com/example/diabetesassistant/domain/algorithm/GlucosePredictionEngine.kt) 中，学习率 `η = 0.20`，单步比值严格钳位于 `[0.82, 1.18]`（防止单餐偶然异常把长期档案大幅带偏），全局敏感度与碳水比分别守护在临床宽边界 `k_user ∈ [0.30, 3.50]` 与 `carbRatioFactor ∈ [0.25, 3.00]`（`1:3 至 1:36`）。
 
 ```mermaid
 sequenceDiagram
@@ -231,18 +250,28 @@ sequenceDiagram
 ```
 
 #### 核心三条收敛路径（`calibrateFromFeedback`）
-在进行任何反推前，引擎先剥离当餐临时生理应激：$D_{\mathrm{resting}} = D_{\mathrm{actual}} / w_{\mathrm{stress}}$，确保**“因发烧/熬夜多打的胰岛素”不会被错误写成用户平时静息状态下的碳水比**。随后根据用户当餐数据完整度自动路由三条路径：
+在进行任何反推前，引擎先剥离当餐临时生理应激，确保**“因发烧/熬夜多打的胰岛素”不会被错误写成用户平时静息状态下的碳水比**：
+
+$$D_{\mathrm{resting}} = \frac{D_{\mathrm{actual}}}{w_{\mathrm{stress}}}$$
+
+随后根据用户当餐数据完整度自动路由三条路径：
 
 * **路径 A：拥有可选餐后+餐前实测血糖（高精度路径）**
-  * 直接计算真实血糖增量比值 $r = \mathrm{clamp}(\Delta G_{\mathrm{actual}} / \Delta G_{\mathrm{pred}},\ 0.82,\ 1.18)$，通过 EMA 收敛个人敏感度：$k_{\mathrm{new}} = (1-\eta) k_{\mathrm{old}} + \eta (k_{\mathrm{old}} \cdot r)$；
-  * 结合餐后实测值是否触及低血糖（$\le 3.9\ \mathrm{mmol/L}$）或高血糖（$\ge 10.0\ \mathrm{mmol/L}$）及实注剂量协同调节 `carbRatioFactor`。
+  * 直接计算真实血糖增量比值，并通过 EMA 收敛个人敏感度：
+
+    $$r = \mathrm{clamp}\left(\frac{\Delta G_{\mathrm{actual}}}{\Delta G_{\mathrm{pred}}},\ 0.82,\ 1.18\right), \quad k_{\mathrm{new}} = (1 - \eta) k_{\mathrm{old}} + \eta (k_{\mathrm{old}} \cdot r)$$
+
+  * 结合餐后实测值是否触及低血糖（`≤ 3.9 mmol/L`）或高血糖（`≥ 10.0 mmol/L`）及实注剂量协同调节 `carbRatioFactor`。
 * **路径 B：核心日常场景 —— 无指尖血，仅凭“实际注射剂量 + 餐后 4–6h 偏低/平稳/偏高”**
-  * 计算当餐观测等效因子 $\mathrm{factor}_{\mathrm{obs}} = (\mathrm{TotalCarbs} / D_{\mathrm{resting}}) / 12$ 以及实际剂量相对原基准参考剂量的比值 $\mathrm{doseVsRef} = D_{\mathrm{resting}} / D_{\mathrm{ref}}$：
-    * **反馈「平稳」**：说明本餐实注剂量恰恰覆盖住了碳水负荷，系统令静息 `carbRatioFactor` 按 EMA 向 $\mathrm{factor}_{\mathrm{obs}}$ 收敛，并按 $\mathrm{doseVsRef}$ 同步微调 $k_{\mathrm{user}}$；
-    * **反馈「偏低」—— 过量追加防御（Clinical Guardrail）**：若 $\mathrm{doseVsRef} > 1.15$，引擎识别这是**“患者主动追加过量导致的低血糖”而非体质变敏感**——此时**保持静息 $k_{\mathrm{user}}$ 不变**，仅保守放大 `carbRatioFactor`（降低未来推荐剂量）；仅在常规剂量下仍偏低时才同步下调 $k_{\mathrm{user}}$；
-    * **反馈「偏高」**：进一步收紧 `carbRatioFactor`（提高未来参考推荐剂量），并在非明显欠注（$\mathrm{doseVsRef} \ge 0.85$）场景上调 $k_{\mathrm{user}}$。
+  * 计算当餐观测等效因子与实注相对倍率：
+
+    $$\mathrm{factor}_{\mathrm{obs}} = \frac{\mathrm{TotalCarbs} / D_{\mathrm{resting}}}{12}, \quad \mathrm{doseVsRef} = \frac{D_{\mathrm{resting}}}{D_{\mathrm{ref}}}$$
+
+    * **反馈「平稳」**：说明本餐实注剂量恰恰覆盖住了碳水负荷，系统令静息 `carbRatioFactor` 按 EMA 向 `factor_obs` 收敛，并按 `doseVsRef` 同步微调 `k_user`；
+    * **反馈「偏低」—— 过量追加防御（Clinical Guardrail）**：若 `doseVsRef > 1.15`，引擎识别这是 **“患者主动追加过量导致的低血糖”而非体质变敏感**——此时**保持静息 `k_user` 不变**，仅保守放大 `carbRatioFactor`（降低未来推荐剂量）；仅在常规剂量下仍偏低时才同步下调 `k_user`；
+    * **反馈「偏高」**：进一步收紧 `carbRatioFactor`（提高未来参考推荐剂量），并在非明显欠注（`doseVsRef ≥ 0.85`）场景上调 `k_user`。
 * **路径 C：未填注射剂量，仅单点「偏低 / 平稳 / 偏高」**
-  * 平稳则维持基线；偏低/偏高则分别按温和步长（`±10%` 敏感度 / `±6%–8%` 碳水倍率）经 $\eta = 0.20$ 平滑收敛。
+  * 平稳则维持基线；偏低/偏高则分别按温和步长（`±10%` 敏感度 / `±6%–8%` 碳水倍率）经 `η = 0.20` 平滑收敛。
 
 #### 同餐基线锚定与幂等重算防线
 * 用户首次在某条餐食记录提交反馈时，[CameraRecognitionViewModel.kt](app/src/main/java/com/example/diabetesassistant/camera/CameraRecognitionViewModel.kt) 与 [PostMealFeedbackReceiver.kt](app/src/main/java/com/example/diabetesassistant/notification/PostMealFeedbackReceiver.kt) 会将该餐**校准前的原始档案快照**锚定写入 `calibrationBaseKUser`、`calibrationBaseCarbRatioFactor`、`calibrationBaseCount`。
@@ -291,7 +320,7 @@ app/src/main/java/com/example/diabetesassistant/
 
 ### 7.2 单元测试矩阵（共 11 个测试套件 · 99 项单元测试）
 所有核心算法、数据库兼容与 Prompt 安全底线均具备自动化 JUnit 覆盖：
-1. [GlucosePredictionEngineTest.kt](app/src/test/java/com/example/diabetesassistant/domain/algorithm/GlucosePredictionEngineTest.kt)（9 项）：验证 `1:3 至 1:36` 与 $k_{\mathrm{user}}$ 临床宽跨度、主食/脂蛋胃排空延迟、黎明权重与置信带半宽、三路径 EMA 反推收敛、**过量追加低血糖不误杀 $k_{\mathrm{user}}$ 防御**、应激系数剥离还原及生理联动胰岛素色带动态缩放。
+1. [GlucosePredictionEngineTest.kt](app/src/test/java/com/example/diabetesassistant/domain/algorithm/GlucosePredictionEngineTest.kt)（9 项）：验证 `1:3 至 1:36` 与 `k_user` 临床宽跨度、主食/脂蛋胃排空延迟、黎明权重与置信带半宽、三路径 EMA 反推收敛、**过量追加低血糖不误杀 `k_user` 防御**、应激系数剥离还原及生理联动胰岛素色带动态缩放。
 2. [ThreeTierModelTest.kt](app/src/test/java/com/example/diabetesassistant/domain/algorithm/ThreeTierModelTest.kt)（15 项）：211 三元组分质量守恒公理、`AnalysisResultJson` 历史兼容性、蔬菜动物名排除保护、`extractCarbBreakdown` 纳入并按 `stapleIntake` 缩放补充主食、Gson 局部 JSON `.sanitized()` 抗崩溃测试。
 3. [Phase3AlgorithmTest.kt](app/src/test/java/com/example/diabetesassistant/domain/algorithm/Phase3AlgorithmTest.kt)（9 项）：端到端 7 步碳水/GI/曲线/色带与 `FocusPeriodAnalyzer.cleanReminderLines` 空冒号首行清洗测试。
 4. [CarbAndGiCalculatorTest.kt](app/src/test/java/com/example/diabetesassistant/domain/algorithm/CarbAndGiCalculatorTest.kt)（17 项）：碳水密度叠加与边界保护。
