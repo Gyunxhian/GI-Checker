@@ -43,7 +43,32 @@ class FocusPeriodAnalyzer @Inject constructor() {
         val lines = periods.joinToString("\n") {
             "- 餐后${it.timeLabel}血糖约${formatOneDecimal(it.bloodSugar)}mmol/L"
         }
-        return "根据以下血糖预测，为糖尿病患者生成温馨提醒。语气温和，每条≤30字，不是医疗建议:\n$lines\n请直接简要回答，无需长篇思考。"
+        return "根据以下血糖预测，为糖尿病患者生成温和具体的护理提醒（非诊断、不是医疗建议）：\n$lines\n请直接输出 1~2 条具体建议句子（每条≤30字），严禁输出“温馨提示：”“温馨提示（非医疗建议）：”等空标题行或序号前缀。"
+    }
+
+    companion object {
+        private val EMPTY_HEADER_REGEX = Regex("^(温馨提示|健康提示|控糖提示|注意|提示)([（(][^）)]*[）)])?[:：]?\\s*$")
+        private val INLINE_PREFIX_REGEX = Regex("^(温馨提示|健康提示|控糖提示|提示)([（(][^）)]*[）)])?[:：]\\s*")
+
+        /**
+         * 清洗模型返回的提醒文本，剔除只有标题与空冒号的无效首行（如“温馨提示（非医疗建议）：”）。
+         */
+        fun cleanReminderLines(rawLines: List<String>): List<String> {
+            return rawLines
+                .mapNotNull { raw ->
+                    val trimmed = raw.trim()
+                        .removePrefix("- ")
+                        .removePrefix("• ")
+                        .removePrefix("* ")
+                        .replace(Regex("^\\d+[.、)\\]]\\s*"), "")
+                        .trim()
+                    if (trimmed.isEmpty() || EMPTY_HEADER_REGEX.matches(trimmed) || trimmed.endsWith("：") || trimmed.endsWith(":")) {
+                        null
+                    } else {
+                        trimmed.replace(INLINE_PREFIX_REGEX, "").trim().takeIf { it.isNotBlank() }
+                    }
+                }
+        }
     }
 
     private fun extractIntervals(

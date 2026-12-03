@@ -86,6 +86,7 @@ import com.example.diabetesassistant.data.model.Ingredient
 import com.example.diabetesassistant.data.model.InsulinType
 import com.example.diabetesassistant.domain.algorithm.FocusLevel
 import com.example.diabetesassistant.domain.algorithm.FocusPeriod
+import com.example.diabetesassistant.domain.algorithm.FocusPeriodAnalyzer
 import com.example.diabetesassistant.domain.algorithm.InsulinBandResult
 import com.example.diabetesassistant.domain.algorithm.InsulinTiming
 import com.example.diabetesassistant.domain.algorithm.PhysiologicalStressTag
@@ -647,12 +648,12 @@ private fun Layer2DishCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (thumbModel != null) {
@@ -668,7 +669,10 @@ private fun Layer2DishCard(
                             contentScale = ContentScale.Crop,
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -678,10 +682,11 @@ private fun Layer2DishCard(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HealthPalette.textPrimary(),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            // 无边框类目直接填充标签
+                            // 无边框类目直接填充标签（始终完整保留不截断）
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -697,6 +702,8 @@ private fun Layer2DishCard(
                                     color = catTextColor,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
@@ -704,8 +711,9 @@ private fun Layer2DishCard(
                             Text(
                                 text = dish.containerDesc,
                                 style = MaterialTheme.typography.labelSmall,
+                                lineHeight = 15.sp,
                                 color = HealthPalette.textMuted(),
-                                maxLines = 1,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -717,6 +725,9 @@ private fun Layer2DishCard(
                     style = MaterialTheme.typography.titleSmall.tabular(),
                     fontWeight = FontWeight.SemiBold,
                     color = catTextColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 8.dp, top = 2.dp),
                 )
             }
 
@@ -1516,7 +1527,7 @@ private fun Layer5DeltaGPredictionCard(
             }
 
             if (uiState.focusPeriods.isNotEmpty()) {
-                FocusPeriodRow(periods = uiState.focusPeriods, reminder = uiState.reminders.firstOrNull())
+                FocusPeriodRow(periods = uiState.focusPeriods, reminders = uiState.reminders)
             }
         }
     }
@@ -1525,13 +1536,23 @@ private fun Layer5DeltaGPredictionCard(
 @Composable
 private fun FocusPeriodRow(
     periods: List<FocusPeriod>,
-    reminder: String?,
+    reminders: List<String>,
 ) {
     val peak = periods.maxByOrNull { it.bloodSugar } ?: return
     val color = when (peak.level) {
         FocusLevel.HIGH -> BandRed
         FocusLevel.ELEVATED -> BandOrange
         FocusLevel.LOW -> BandBlue
+    }
+    val cleanedReminders = remember(reminders) { FocusPeriodAnalyzer.cleanReminderLines(reminders) }
+    val displayText = if (cleanedReminders.isNotEmpty()) {
+        cleanedReminders.take(2).joinToString("\n")
+    } else {
+        when (peak.level) {
+            FocusLevel.HIGH -> "峰值偏高，餐后 30 分钟可温和散步 15~20 分钟并注意补水。"
+            FocusLevel.ELEVATED -> "预测略高于目标范围，建议先菜后饭、餐后适度慢走帮助平稳。"
+            FocusLevel.LOW -> "存在偏低风险，留意心慌手抖或乏力信号，必要时及时补充快糖。"
+        }
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -1552,13 +1573,11 @@ private fun FocusPeriodRow(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            if (!reminder.isNullOrBlank()) {
-                Text(
-                    text = reminder,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = HealthPalette.textSecondary(),
-                )
-            }
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.labelSmall,
+                color = HealthPalette.textSecondary(),
+            )
         }
     }
 }

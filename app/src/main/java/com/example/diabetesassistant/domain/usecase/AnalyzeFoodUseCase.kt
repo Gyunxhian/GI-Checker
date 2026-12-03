@@ -493,7 +493,7 @@ class AnalyzeFoodUseCase @Inject constructor(
         } else {
             try {
                 when (val reminderResult = aiRepository.generateReminderText(focusPeriodAnalyzer.buildReminderPrompt(focusPeriods))) {
-                    is NetworkResult.Success -> reminderResult.data.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+                    is NetworkResult.Success -> FocusPeriodAnalyzer.cleanReminderLines(reminderResult.data.lines())
                     is NetworkResult.Error -> emptyList()
                 }
             } catch (e: Exception) {

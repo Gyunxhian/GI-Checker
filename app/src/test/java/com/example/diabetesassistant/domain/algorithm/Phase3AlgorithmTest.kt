@@ -162,4 +162,19 @@ class Phase3AlgorithmTest {
         assertTrue(prompt.contains("11.2mmol/L"))
         assertTrue(prompt.contains("3.5mmol/L"))
     }
+
+    @Test
+    fun cleanReminderLines_stripsEmptyColonHeadersAndExtractsRealAdvice() {
+        val raw = listOf(
+            "温馨提示（非医疗建议）：",
+            "- 餐后 1 小时后可适度慢走 15 分钟协助平稳血糖",
+            "2. 温馨提示：注意多喝温水，避免久坐",
+            "   ",
+            "提示：",
+        )
+        val cleaned = FocusPeriodAnalyzer.cleanReminderLines(raw)
+        assertEquals(2, cleaned.size)
+        assertEquals("餐后 1 小时后可适度慢走 15 分钟协助平稳血糖", cleaned[0])
+        assertEquals("注意多喝温水，避免久坐", cleaned[1])
+    }
 }
