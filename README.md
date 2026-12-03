@@ -132,9 +132,9 @@ flowchart TD
 ### 4.2 211 三元组分计算与加权 GI 模型
 1. **食材净碳水计算**：
 
-   $$
+   ```math
    \mathrm{CombinedCarbs}_{100g} = \max(0,\ \mathrm{BaseCarbs}_{100g} + \mathrm{CookingCorrection}_{100g})
-   $$
+   ```
 
    若模型 Stage 2 直出有效 `carbs_g` 且通过防爆碳校验，则优先采用直出碳水，否则按 `CombinedCarbs_100g × Weight_g / 100` 结算。
 2. **烹饪方式修正值**（Room 表 `cooking_method_table`）：
@@ -143,21 +143,14 @@ flowchart TD
    | **碳水修正 (g/100g)** | `0` | `+1` | `+2` | `+3` | `+5` | `+6` | `+8` |
 3. **211 线性质量守恒与动态加权 GI**（包含按主食比例同步缩放的手动补充主食，默认按精制主食 `GI = 72` 参与加权）：
 
-   $$
-   \mathrm{StapleTotal} = \left(\sum_{i \in \mathrm{Staple}} C_i + C_{\mathrm{manual}}\right) \cdot I_{\mathrm{staple}}
-   $$
-
-   $$
-   \mathrm{OtherTotal} = \left(\sum_{j \in \mathrm{Veg}} C_j\right) \cdot I_{\mathrm{veg}} + \left(\sum_{k \in \mathrm{Meat}} C_k\right) \cdot I_{\mathrm{meat}}
-   $$
-
-   $$
-   \mathrm{TotalCarbIntake} = \mathrm{StapleTotal} + \mathrm{OtherTotal}
-   $$
-
-   $$
-   \mathrm{WeightedGI} = \mathrm{clamp}\left(\frac{\sum C_{\mathrm{dish,eaten}} \cdot GI_{\mathrm{dish}} + 72 \cdot C_{\mathrm{manual}} \cdot I_{\mathrm{staple}}}{\mathrm{TotalCarbIntake}},\ 0,\ 100\right)
-   $$
+   ```math
+   \begin{aligned}
+   \mathrm{StapleTotal} &= \left(\sum_{i \in \mathrm{Staple}} C_i + C_{\mathrm{manual}}\right) \cdot I_{\mathrm{staple}} \\
+   \mathrm{OtherTotal} &= \left(\sum_{j \in \mathrm{Veg}} C_j\right) \cdot I_{\mathrm{veg}} + \left(\sum_{k \in \mathrm{Meat}} C_k\right) \cdot I_{\mathrm{meat}} \\
+   \mathrm{TotalCarbIntake} &= \mathrm{StapleTotal} + \mathrm{OtherTotal} \\
+   \mathrm{WeightedGI} &= \mathrm{clamp}\left(\frac{\sum C_{\mathrm{dish,eaten}} \cdot GI_{\mathrm{dish}} + 72 \cdot C_{\mathrm{manual}} \cdot I_{\mathrm{staple}}}{\mathrm{TotalCarbIntake}},\ 0,\ 100\right)
+   \end{aligned}
+   ```
 
    同时，各菜品的估算脂肪 `F` 与蛋白 `P` 亦严格按对应分类摄入比例（`I_staple`、`I_veg`、`I_meat`）缩放累加。
 
@@ -166,25 +159,23 @@ flowchart TD
 
 1. **脂肪/蛋白对非主食碳水的阻尼与有效血糖负荷 `GL_eff`**：
 
-   $$
-   w_{\mathrm{other}} = \mathrm{clamp}(0.55 - 0.005 \cdot F - 0.004 \cdot P,\ 0.30,\ 0.60)
-   $$
-
-   $$
-   GL_{\mathrm{eff}} = \mathrm{StapleTotal} \cdot 1.0 + \mathrm{OtherTotal} \cdot w_{\mathrm{other}}
-   $$
+   ```math
+   \begin{aligned}
+   w_{\mathrm{other}} &= \mathrm{clamp}(0.55 - 0.005 \cdot F - 0.004 \cdot P,\ 0.30,\ 0.60) \\
+   GL_{\mathrm{eff}} &= \mathrm{StapleTotal} \cdot 1.0 + \mathrm{OtherTotal} \cdot w_{\mathrm{other}}
+   \end{aligned}
+   ```
 
    > 医学含义：精制主食按 `1.0` 全额推升负荷；蔬菜与荤菜中的伴随碳水因纤维、脂质与蛋白包裹，升糖转化效率受到 `0.30–0.60` 阻尼。
 
 2. **胃排空延迟达峰时刻 `t_peak` 与形状参数 `α`**：
 
-   $$
-   t_{\mathrm{peak}} = \mathrm{clamp}(85 - 35 \cdot \frac{GI_{\mathrm{avg}}}{100} + 0.35 \cdot F + 0.15 \cdot P,\ 40,\ 140)
-   $$
-
-   $$
-   \alpha = \mathrm{clamp}(3.0 - 1.3 \cdot \frac{GI_{\mathrm{avg}}}{100},\ 1.3,\ 3.0)
-   $$
+   ```math
+   \begin{aligned}
+   t_{\mathrm{peak}} &= \mathrm{clamp}(85 - 35 \cdot \frac{GI_{\mathrm{avg}}}{100} + 0.35 \cdot F + 0.15 \cdot P,\ 40,\ 140) \\
+   \alpha &= \mathrm{clamp}(3.0 - 1.3 \cdot \frac{GI_{\mathrm{avg}}}{100},\ 1.3,\ 3.0)
+   \end{aligned}
+   ```
 
 3. **三大生理与治疗调制系数**：
    * **进餐时段权重 `w_time`**（纳入黎明现象生理节律，自动读取系统时间戳）：
@@ -197,32 +188,30 @@ flowchart TD
      | **内部倍率** | `1.00` | `0.80` | `0.85` | `1.15` | `1.15` | `1.20` | `1.25` | `1.35` |
    * **外源胰岛素峰值阻尼 `damping`**（当用户输入实际注射剂量 `D_actual > 0` 时激活，基于生理联动参考剂量 `D_stressRef = TotalCarbIntake / ICR_eff`）：
 
-     $$
+     ```math
      \mathrm{damping} = \mathrm{clamp}\left(1.12 - 0.32 \cdot \frac{D_{\mathrm{actual}}}{D_{\mathrm{stressRef}}},\ 0.55,\ 1.15\right)
-     $$
+     ```
 
 4. **归一化峰值 Gamma 血糖曲线与动态置信带**（`t ∈ [0, 239]` 分钟，转换常数 `K = 0.05`）：
 
-   $$
-   A = GL_{\mathrm{eff}} \cdot \frac{GI_{\mathrm{avg}}}{100} \cdot 0.05 \cdot k_{\mathrm{user}} \cdot w_{\mathrm{time}} \cdot w_{\mathrm{stress}} \cdot \mathrm{damping}
-   $$
-
-   $$
-   \Delta G(t) = A \cdot \left(\frac{t}{t_{\mathrm{peak}}}\right)^{\alpha} \cdot \exp\left(\alpha \cdot \left(1 - \frac{t}{t_{\mathrm{peak}}}\right)\right)
-   $$
+   ```math
+   \begin{aligned}
+   A &= GL_{\mathrm{eff}} \cdot \frac{GI_{\mathrm{avg}}}{100} \cdot 0.05 \cdot k_{\mathrm{user}} \cdot w_{\mathrm{time}} \cdot w_{\mathrm{stress}} \cdot \mathrm{damping} \\
+   \Delta G(t) &= A \cdot \left(\frac{t}{t_{\mathrm{peak}}}\right)^{\alpha} \cdot \exp\left(\alpha \cdot \left(1 - \frac{t}{t_{\mathrm{peak}}}\right)\right)
+   \end{aligned}
+   ```
 
    当 `t = t_peak` 时，形态核恒等于 `1.0`，峰值严格等于 `A`；若填写餐前基准 `G_0 ∈ [2.0, 25.0]`，同步映射绝对参照值 `G(t) = G_0 + ΔG(t)`，并依据 VLM 估重置信度展开阴影包络带 `[ΔG(1 - h), ΔG(1 + h)]`（`HIGH`: `h = 0.10`、`MEDIUM`: `h = 0.15`、`LOW`: `h = 0.25`）。
 
 ### 4.4 生理状态联动的胰岛素参考色带
 在 [InsulinBandCalculator.kt](app/src/main/java/com/example/diabetesassistant/domain/algorithm/InsulinBandCalculator.kt) 中，基准成人碳水系数为 `CARB_RATIO = 12 g/IU`，经个人倍率（`[0.25, 3.00]`，覆盖 `1:3 至 1:36` 临床全谱系）与当前生理状态系数 `w_stress` 实时调制：
 
-$$
-ICR_{\mathrm{eff}} = \mathrm{clamp}\left(\frac{12.0 \cdot \mathrm{carbRatioFactor}}{w_{\mathrm{stress}}},\ 3.0,\ 36.0\right)
-$$
-
-$$
-\mathrm{baseIU} = \mathrm{clamp}\left(\frac{\mathrm{TotalCarbIntake}}{ICR_{\mathrm{eff}}},\ \mathrm{minIU},\ \mathrm{maxIU}\right)
-$$
+```math
+\begin{aligned}
+ICR_{\mathrm{eff}} &= \mathrm{clamp}\left(\frac{12.0 \cdot \mathrm{carbRatioFactor}}{w_{\mathrm{stress}}},\ 3.0,\ 36.0\right) \\
+\mathrm{baseIU} &= \mathrm{clamp}\left(\frac{\mathrm{TotalCarbIntake}}{ICR_{\mathrm{eff}}},\ \mathrm{minIU},\ \mathrm{maxIU}\right)
+\end{aligned}
+```
 
 * **四类剂型临床区间边界**（`InsulinRangeConstants`）：`速效 RAPID (1–20 IU)` · `短效 SHORT (2–25 IU)` · `中效 INTERMEDIATE (4–30 IU)` · `长效 LONG (6–40 IU)`。
 * **三段色带划分**：蓝色低负荷 `[minIU, 0.7 × baseIU]` · 绿色常规参考 `[0.7 × baseIU, 1.3 × baseIU]` · 红色高负荷 `[1.3 × baseIU, maxIU]`。
@@ -280,26 +269,26 @@ sequenceDiagram
 #### 核心三条收敛路径（`calibrateFromFeedback`）
 在进行任何反推前，引擎先剥离当餐临时生理应激，确保**“因发烧/熬夜多打的胰岛素”不会被错误写成用户平时静息状态下的碳水比**：
 
-$$
+```math
 D_{\mathrm{resting}} = \frac{D_{\mathrm{actual}}}{w_{\mathrm{stress}}}
-$$
+```
 
 随后根据用户当餐数据完整度自动路由三条路径：
 
 * **路径 A：拥有可选餐后+餐前实测血糖（高精度路径）**
   * 直接计算真实血糖增量比值，并通过 EMA 收敛个人敏感度：
 
-    $$
+    ```math
     r = \mathrm{clamp}\left(\frac{\Delta G_{\mathrm{actual}}}{\Delta G_{\mathrm{pred}}},\ 0.82,\ 1.18\right), \quad k_{\mathrm{new}} = (1 - \eta) k_{\mathrm{old}} + \eta (k_{\mathrm{old}} \cdot r)
-    $$
+    ```
 
   * 结合餐后实测值是否触及低血糖（`≤ 3.9 mmol/L`）或高血糖（`≥ 10.0 mmol/L`）及实注剂量协同调节 `carbRatioFactor`。
 * **路径 B：核心日常场景 —— 无指尖血，仅凭“实际注射剂量 + 餐后 4–6h 偏低/平稳/偏高”**
   * 计算当餐观测等效因子与实注相对倍率：
 
-    $$
+    ```math
     \mathrm{factor}_{\mathrm{obs}} = \frac{\mathrm{TotalCarbs} / D_{\mathrm{resting}}}{12}, \quad \mathrm{doseVsRef} = \frac{D_{\mathrm{resting}}}{D_{\mathrm{ref}}}
-    $$
+    ```
 
     * **反馈「平稳」**：说明本餐实注剂量恰恰覆盖住了碳水负荷，系统令静息 `carbRatioFactor` 按 EMA 向 `factor_obs` 收敛，并按 `doseVsRef` 同步微调 `k_user`；
     * **反馈「偏低」—— 过量追加防御（Clinical Guardrail）**：若 `doseVsRef > 1.15`，引擎识别这是 **“患者主动追加过量导致的低血糖”而非体质变敏感**——此时**保持静息 `k_user` 不变**，仅保守放大 `carbRatioFactor`（降低未来推荐剂量）；仅在常规剂量下仍偏低时才同步下调 `k_user`；
