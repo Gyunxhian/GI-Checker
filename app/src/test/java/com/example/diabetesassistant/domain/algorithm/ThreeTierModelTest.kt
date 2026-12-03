@@ -284,4 +284,25 @@ class ThreeTierModelTest {
         assertEquals(14.0f, vegC, 0.1f)
         assertEquals(0.0f, meatC, 0.1f)
     }
+
+    @Test
+    fun extractCarbBreakdown_scalesManualStapleCarbsByStapleIntake() {
+        val vegDish = Dish(
+            dishName = "清炒蔬菜",
+            ingredients = listOf(
+                Ingredient(name = "小白菜", category = "素", weightG = 200f, cookingMethod = "炒", giValue = 15f, carbsG = 14.0f),
+            )
+        )
+        val halfStapleRecord = AnalysisResultJson(
+            totalCarbIntake = 35.5f, // 43 * 0.5 + 14 * 1.0
+            manualStapleCarbsG = 43.0f,
+            stapleIntake = 0.5f,
+            vegIntake = 1.0f,
+            meatIntake = 1.0f,
+            recognitionResult = DishRecognitionResult(dishes = listOf(vegDish)),
+        )
+        val (stapleHalf, vegHalf, _) = extractCarbBreakdown(halfStapleRecord)
+        assertEquals(21.5f, stapleHalf, 0.1f)
+        assertEquals(14.0f, vegHalf, 0.1f)
+    }
 }

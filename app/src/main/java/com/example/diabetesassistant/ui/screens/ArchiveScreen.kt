@@ -829,7 +829,7 @@ internal fun extractCarbBreakdown(parsed: AnalysisResultJson): Triple<Float, Flo
         return Triple(0f, 0f, 0f)
     }
 
-    val manualStaple = maxOf(0f, parsed.manualStapleCarbsG ?: 0f)
+    val manualStaple = maxOf(0f, parsed.manualStapleCarbsG ?: 0f) * parsed.effectiveStapleIntake
     val ingredients = parsed.recognitionResult?.dishes?.flatMap { it.ingredients }
     if (!ingredients.isNullOrEmpty()) {
         var stapleC = manualStaple

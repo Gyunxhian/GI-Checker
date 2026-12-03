@@ -303,6 +303,7 @@ class AnalyzeFoodUseCase @Inject constructor(
             stressTags = stressTags,
             actualInsulinDoseIU = actualInsulinDoseIU,
             mealTimestampMillis = mealTimestampMillis,
+            fetchAiReminders = false,
         )
     }
 
@@ -340,6 +341,7 @@ class AnalyzeFoodUseCase @Inject constructor(
         stressTags: Set<PhysiologicalStressTag> = emptySet(),
         actualInsulinDoseIU: Float? = null,
         mealTimestampMillis: Long = System.currentTimeMillis(),
+        fetchAiReminders: Boolean = true,
     ): NetworkResult<AnalyzeFoodResult> = coroutineScope {
         // 若菜品本身只给出了 dish-level 宏观数值而无 ingredients，则构造兜底单项确保流水线通用
         val safeRecognition = recognitionResult.sanitized()
@@ -434,19 +436,22 @@ class AnalyzeFoodUseCase @Inject constructor(
         )
         val summary = carbAndGiCalculator.summarizeByCategory(details)
 
-        val safeManualStaple = maxOf(0f, manualStapleCarbsG)
-        val stapleCarbsFromDishes = summary.staple.totalCarbsG * stapleIntake.coerceIn(0f, 1f)
+        val safeStapleIntake = stapleIntake.coerceIn(0f, 1f)
+        val safeVegIntake = vegIntake.coerceIn(0f, 1f)
+        val safeMeatIntake = meatIntake.coerceIn(0f, 1f)
+        val safeManualStaple = maxOf(0f, manualStapleCarbsG) * safeStapleIntake
+        val stapleCarbsFromDishes = summary.staple.totalCarbsG * safeStapleIntake
         val stapleTotal = stapleCarbsFromDishes + safeManualStaple
-        val otherTotal = summary.vegetable.totalCarbsG * vegIntake.coerceIn(0f, 1f) +
-            summary.meat.totalCarbsG * meatIntake.coerceIn(0f, 1f)
+        val otherTotal = summary.vegetable.totalCarbsG * safeVegIntake +
+            summary.meat.totalCarbsG * safeMeatIntake
         val totalCarbIntake = stapleTotal + otherTotal
 
-        // 加权 GI（纳入人工补充主食的默认 GI=72）
+        // 加权 GI（纳入按主食比例缩放后的补充主食默认 GI=72）
         val dishWeightedGi = carbAndGiCalculator.calculateWeightedGi(
             details = details,
-            stapleIntake = stapleIntake,
-            vegIntake = vegIntake,
-            meatIntake = meatIntake,
+            stapleIntake = safeStapleIntake,
+            vegIntake = safeVegIntake,
+            meatIntake = safeMeatIntake,
         )
         val dishCarbSum = stapleCarbsFromDishes + otherTotal
         val weightedGi = if (safeManualStaple > 0f && totalCarbIntake > 0f) {
@@ -455,12 +460,24 @@ class AnalyzeFoodUseCase @Inject constructor(
             dishWeightedGi
         }
 
-        // 统计脂肪与蛋白总量以建模胃排空延迟
+        // 按三类实际摄入比例统计脂肪与蛋白总量，驱动胃排空延迟建模
         val totalFatG = sanitizedDishes.sumOf { d ->
-            (d.fatG ?: d.ingredients.sumOf { (it.fatG ?: 2f).toDouble() }.toFloat()).toDouble()
+            val dishFactor = when (d.resolvedCategory()) {
+                FoodCategory.STAPLE -> safeStapleIntake
+                FoodCategory.VEGETABLE -> safeVegIntake
+                FoodCategory.MEAT -> safeMeatIntake
+            }
+            val rawFat = d.fatG ?: d.ingredients.sumOf { (it.fatG ?: 2f).toDouble() }.toFloat()
+            (rawFat * dishFactor).toDouble()
         }.toFloat()
         val totalProteinG = sanitizedDishes.sumOf { d ->
-            (d.proteinG ?: d.ingredients.sumOf { (it.proteinG ?: 4f).toDouble() }.toFloat()).toDouble()
+            val dishFactor = when (d.resolvedCategory()) {
+                FoodCategory.STAPLE -> safeStapleIntake
+                FoodCategory.VEGETABLE -> safeVegIntake
+                FoodCategory.MEAT -> safeMeatIntake
+            }
+            val rawProtein = d.proteinG ?: d.ingredients.sumOf { (it.proteinG ?: 4f).toDouble() }.toFloat()
+            (rawProtein * dishFactor).toDouble()
         }.toFloat()
 
         val confidence = EstimateConfidence.from(cleanRecognition.overallConfidence ?: sanitizedDishes.firstOrNull()?.confidence)
@@ -488,7 +505,7 @@ class AnalyzeFoodUseCase @Inject constructor(
         )
 
         val focusPeriods = focusPeriodAnalyzer.analyze(prediction.points)
-        val reminders = if (focusPeriods.isEmpty()) {
+        val reminders = if (!fetchAiReminders || focusPeriods.isEmpty()) {
             emptyList()
         } else {
             try {

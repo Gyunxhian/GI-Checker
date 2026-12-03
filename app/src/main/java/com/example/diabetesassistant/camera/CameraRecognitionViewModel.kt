@@ -804,7 +804,7 @@ class CameraRecognitionViewModel @Inject constructor(
                         insulinBand = result.data.insulinBand,
                         effectiveIcr = result.data.insulinBand.effectiveCarbRatio,
                         focusPeriods = result.data.focusPeriods,
-                        reminders = result.data.reminders,
+                        reminders = if (result.data.reminders.isNotEmpty()) result.data.reminders else _uiState.value.reminders,
                         recognitionResult = result.data.recognitionResult,
                         ingredientCarbsMap = result.data.ingredientCarbsMap,
                     )

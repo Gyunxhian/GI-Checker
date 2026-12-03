@@ -362,6 +362,7 @@ fun ArchiveDetailScreen(
                         Layer3StapleSupplementCard(
                             dishes = dishes,
                             manualStapleCarbsG = uiState.manualStapleCarbsG,
+                            stapleIntake = uiState.stapleIntake,
                             onManualStapleCarbsChange = onManualStapleCarbsChange,
                         )
                     }
@@ -776,6 +777,7 @@ private fun Layer2DishCard(
 private fun Layer3StapleSupplementCard(
     dishes: List<Dish>,
     manualStapleCarbsG: Float,
+    stapleIntake: Float,
     onManualStapleCarbsChange: (Float) -> Unit,
 ) {
     val hasDetectedStaple = dishes.any { it.resolvedCategory() == FoodCategory.STAPLE }
@@ -868,8 +870,14 @@ private fun Layer3StapleSupplementCard(
                                 .background(stapleBg)
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
+                            val effectiveManual = manualStapleCarbsG * stapleIntake.coerceIn(0f, 1f)
+                            val badgeStr = if (stapleIntake < 0.99f) {
+                                "+${formatCleanCarb(effectiveManual)}g (${(stapleIntake * 100).roundToInt()}%)"
+                            } else {
+                                "+${formatCleanCarb(manualStapleCarbsG)}g 碳水"
+                            }
                             Text(
-                                text = "+${formatCleanCarb(manualStapleCarbsG)}g 碳水",
+                                text = badgeStr,
                                 style = MaterialTheme.typography.labelSmall.tabular(),
                                 fontSize = 10.5.sp,
                                 color = stapleText,
@@ -1226,7 +1234,7 @@ private fun Layer4Compact211Drawer(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -1237,22 +1245,26 @@ private fun Layer4Compact211Drawer(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "211 份量进阶复盘",
+                        text = "211 份量调节",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = HealthPalette.textPrimary(),
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
                         text = "主 ${(stapleIntake * 100).roundToInt()}% · 菜 ${(vegIntake * 100).roundToInt()}% · 肉 ${(meatIntake * 100).roundToInt()}%",
                         style = MaterialTheme.typography.labelSmall.tabular(),
+                        fontSize = 10.5.sp,
                         color = HealthPalette.textMuted(),
+                        maxLines = 1,
+                        softWrap = false,
                     )
                     Icon(
                         painter = painterResource(if (expanded) LucideR.drawable.lucide_ic_chevron_up else LucideR.drawable.lucide_ic_chevron_down),
@@ -1310,7 +1322,7 @@ private fun Compact211SliderRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp),
+            .height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
