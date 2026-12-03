@@ -109,6 +109,12 @@ fun AppNavHost(
                 onMeatIntakeChange = { viewModel.updateMeatIntake(it) },
                 onBloodSugarChange = { viewModel.updateBloodSugarStart(it) },
                 onInsulinTypeChange = { viewModel.updateInsulinType(it) },
+                onManualStapleCarbsChange = { viewModel.updateManualStapleCarbs(it) },
+                onToggleStressTag = { viewModel.toggleStressTag(it) },
+                onPreMealBgOptionalChange = { viewModel.updatePreMealBgOptional(it) },
+                onActualInsulinDoseChange = { viewModel.updateActualInsulinDose(it) },
+                onInsulinTimingChange = { viewModel.updateInsulinTiming(it) },
+                onSubmitPostMealFeedback = { status, bg -> viewModel.submitPostMealFeedback(status, bg) },
                 onSave = {
                     viewModel.saveOrUpdateRecord {
                         navController.popBackStack()

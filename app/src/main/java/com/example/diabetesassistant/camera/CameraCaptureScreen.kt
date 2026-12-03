@@ -7,6 +7,19 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import com.example.diabetesassistant.R
+import com.example.diabetesassistant.ui.components.AmbientGlowBackground
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,15 +41,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -60,24 +64,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import com.composables.icons.lucide.R as LucideR
+import com.example.diabetesassistant.ui.theme.HealthPalette
+import com.example.diabetesassistant.ui.theme.tabular
 import java.io.File
 
-private val StagingBg = Color(0xFFF7FAF8)
-private val BrandForest = Color(0xFF144D30)
-private val BrandGreen = Color(0xFF227B4E)
-private val BrandMint = Color(0xFF52B788)
-private val BrandLightMint = Color(0xFFE8F5EE)
-private val StagingBorder = Color(0xFFDCE6DF)
-private val TextDark = Color(0xFF1A2620)
-private val TextMuted = Color(0xFF4A5568)
-
-private fun copyPickedImageToCache(context: android.content.Context, source: Uri): Uri {
+internal fun copyPickedImageToCache(context: android.content.Context, source: Uri): Uri {
     val dir = File(context.filesDir, "meal_images").apply { mkdirs() }
     val outFile = File(dir, "picked_${System.currentTimeMillis()}_${(100..999).random()}.jpg")
     context.contentResolver.openInputStream(source)?.use { input ->
@@ -163,16 +162,21 @@ fun CameraCaptureScreen(
         )
     }
 
+    val brandGreen = HealthPalette.brandGreen()
+    val cardBg = HealthPalette.cardBackground()
+    val textPrimary = HealthPalette.textPrimary()
+    val textMuted = HealthPalette.textMuted()
+
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = StagingBg,
+        color = HealthPalette.canvasBackground(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 顶部导航栏，适配状态栏安全区域
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 1.dp,
+            // 顶部导航栏，适配状态栏安全区域（去生硬灰边框，改用柔焦玻璃底）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(cardBg.copy(alpha = 0.92f)),
             ) {
                 Row(
                     modifier = Modifier
@@ -183,30 +187,32 @@ fun CameraCaptureScreen(
                 ) {
                     IconButton(onClick = onExitCamera) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
                             contentDescription = "返回",
-                            tint = BrandForest,
+                            tint = textPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "记录本次餐盘",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextDark,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textPrimary,
                         )
                         Text(
                             text = "支持拍摄或上传多道菜品，一次性合并测算",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
+                            color = textMuted,
                         )
                     }
                     if (stagedImages.isNotEmpty()) {
                         IconButton(onClick = { viewModel.clearStagedImages() }) {
                             Icon(
-                                imageVector = Icons.Filled.DeleteSweep,
+                                painter = painterResource(LucideR.drawable.lucide_ic_trash),
                                 contentDescription = "清空全部",
-                                tint = Color(0xFFD62828),
+                                tint = HealthPalette.Danger,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
@@ -215,7 +221,18 @@ fun CameraCaptureScreen(
 
             // 主展示区
             if (stagedImages.isEmpty()) {
-                // 空态：提供大卡片引导拍照与选图
+                val pulseTrans = rememberInfiniteTransition(label = "viewfinderPulse")
+                val pulseScale by pulseTrans.animateFloat(
+                    initialValue = 0.97f,
+                    targetValue = 1.03f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2400, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "pulseScale",
+                )
+
+                // 空态：3D 磨砂玻璃营养镜头主视觉插画 + 柔和反光景框
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -225,21 +242,57 @@ fun CameraCaptureScreen(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(88.dp)
-                                .clip(CircleShape)
-                                .background(BrandLightMint),
+                            modifier = Modifier.size(216.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Restaurant,
-                                contentDescription = null,
-                                tint = BrandGreen,
-                                modifier = Modifier.size(46.dp),
-                            )
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val r = size.minDimension * 0.50f * pulseScale
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            brandGreen.copy(alpha = 0.24f),
+                                            brandGreen.copy(alpha = 0.06f),
+                                            Color.Transparent,
+                                        ),
+                                        center = center,
+                                        radius = r,
+                                    ),
+                                    center = center,
+                                    radius = r,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(184.dp)
+                                    .shadow(
+                                        elevation = 16.dp,
+                                        shape = RoundedCornerShape(32.dp),
+                                        ambientColor = brandGreen.copy(alpha = 0.28f),
+                                        spotColor = brandGreen.copy(alpha = 0.34f),
+                                    )
+                                    .clip(RoundedCornerShape(32.dp))
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.58f),
+                                                brandGreen.copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(32.dp),
+                                    ),
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.illu_capture_hero),
+                                    contentDescription = "餐盘营养识别视窗",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
 
                         Column(
@@ -249,48 +302,51 @@ fun CameraCaptureScreen(
                             Text(
                                 text = "拍摄这一餐的全部菜品与主食",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textPrimary,
                             )
                             Text(
-                                text = "支持一次拍摄多张照片（例如主菜、米饭、汤碗）。\nAI 将自动合并所有菜品清单，精准测算整餐升糖负荷。",
+                                text = "支持一次拍摄多张照片（例如主菜、米饭、汤碗）。\n两阶段视觉精算将合并全部菜品并推演餐后 ΔG。",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextMuted,
+                                color = textMuted,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 22.sp,
                             )
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
 
                         Button(
                             onClick = { launchNativeCamera() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandGreen,
+                                containerColor = brandGreen,
                                 contentColor = Color.White,
                             ),
                         ) {
-                            Icon(Icons.Filled.CameraAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(painterResource(LucideR.drawable.lucide_ic_camera), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp))
-                            Text("调用系统相机拍照", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("调用系统相机拍照", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
 
-                        OutlinedButton(
+                        Button(
                             onClick = { launchGallery() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, BrandGreen),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandGreen),
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HealthPalette.chipSurface(),
+                                contentColor = textPrimary,
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                         ) {
-                            Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Icon(painterResource(LucideR.drawable.lucide_ic_image), contentDescription = null, tint = brandGreen, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp))
-                            Text("从手机相册多选", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("从手机相册多选", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -311,14 +367,14 @@ fun CameraCaptureScreen(
                     ) {
                         Text(
                             text = "已添加照片 (${stagedImages.size}/6)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = TextDark,
+                            style = MaterialTheme.typography.titleSmall.tabular(),
+                            fontWeight = FontWeight.SemiBold,
+                            color = textPrimary,
                         )
                         Text(
-                            text = "可点击右上方 × 移除单张",
+                            text = "轻点右上角 × 可移除单张",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
+                            color = textMuted,
                         )
                     }
 
@@ -335,8 +391,8 @@ fun CameraCaptureScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(170.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, StagingBorder),
+                                colors = CardDefaults.cardColors(containerColor = cardBg),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, HealthPalette.cardBorder()),
                             ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     AsyncImage(
@@ -349,14 +405,14 @@ fun CameraCaptureScreen(
                                     // 菜品序号胶囊
                                     Surface(
                                         shape = RoundedCornerShape(bottomEnd = 10.dp),
-                                        color = BrandForest.copy(alpha = 0.85f),
+                                        color = brandGreen.copy(alpha = 0.88f),
                                         modifier = Modifier.align(Alignment.TopStart),
                                     ) {
                                         Text(
-                                            text = "菜品 ${index + 1}",
+                                            text = "餐盘 ${index + 1}",
                                             color = Color.White,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         )
                                     }
@@ -373,10 +429,10 @@ fun CameraCaptureScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Filled.Close,
+                                                painter = painterResource(LucideR.drawable.lucide_ic_x),
                                                 contentDescription = "移除此图",
                                                 tint = Color.White,
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(14.dp),
                                             )
                                         }
                                     }
@@ -389,10 +445,10 @@ fun CameraCaptureScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    colors = CardDefaults.cardColors(containerColor = cardBg),
                                     border = androidx.compose.foundation.BorderStroke(
-                                        1.5.dp,
-                                        BrandMint.copy(alpha = 0.5f)
+                                        1.2.dp,
+                                        brandGreen.copy(alpha = 0.35f)
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -404,47 +460,47 @@ fun CameraCaptureScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             IconButton(
                                                 onClick = { launchNativeCamera() },
                                                 modifier = Modifier
                                                     .size(44.dp)
-                                                    .background(BrandLightMint, CircleShape),
+                                                    .background(HealthPalette.pastelMint(), CircleShape),
                                             ) {
                                                 Icon(
-                                                    Icons.Filled.AddAPhoto,
+                                                    painterResource(LucideR.drawable.lucide_ic_camera),
                                                     contentDescription = "继续拍照",
-                                                    tint = BrandGreen,
-                                                    modifier = Modifier.size(22.dp)
+                                                    tint = brandGreen,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                             IconButton(
                                                 onClick = { launchGallery() },
                                                 modifier = Modifier
                                                     .size(44.dp)
-                                                    .background(BrandLightMint, CircleShape),
+                                                    .background(HealthPalette.pastelMint(), CircleShape),
                                             ) {
                                                 Icon(
-                                                    Icons.Filled.AddPhotoAlternate,
+                                                    painterResource(LucideR.drawable.lucide_ic_image_plus),
                                                     contentDescription = "相册加图",
-                                                    tint = BrandGreen,
-                                                    modifier = Modifier.size(22.dp)
+                                                    tint = brandGreen,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
                                         Spacer(Modifier.height(8.dp))
                                         Text(
-                                            text = "追加菜品图片",
+                                            text = "追加餐盘照片",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = BrandForest,
+                                            color = textPrimary,
                                         )
                                         Text(
                                             text = "拍照或相册选图",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = TextMuted,
+                                            color = textMuted,
                                         )
                                     }
                                 }
@@ -458,9 +514,9 @@ fun CameraCaptureScreen(
             if (stagedImages.isNotEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    shadowElevation = 10.dp,
-                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    color = cardBg,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HealthPalette.cardBorder()),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 ) {
                     Column(
                         modifier = Modifier
@@ -471,21 +527,21 @@ fun CameraCaptureScreen(
                     ) {
                         Button(
                             onClick = onNavigateToLoading,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = BrandGreen,
+                                containerColor = brandGreen,
                                 contentColor = Color.White,
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp),
+                                .height(48.dp),
                         ) {
-                            Icon(Icons.Filled.Restaurant, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(painterResource(LucideR.drawable.lucide_ic_sparkles), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "开始智能分析餐盘 (${stagedImages.size} 张)",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                             )
                         }

@@ -30,7 +30,7 @@ import com.example.diabetesassistant.data.local.entity.User
         UsdaCache::class,
         AiChatMessage::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -106,6 +106,15 @@ abstract class DiabetesDatabase : RoomDatabase() {
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `ai_chat_messages` ADD COLUMN `reasoning_content` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `health_profiles` ADD COLUMN `age` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `health_profiles` ADD COLUMN `k_user` REAL NOT NULL DEFAULT 1.0")
+                db.execSQL("ALTER TABLE `health_profiles` ADD COLUMN `carb_ratio_factor` REAL NOT NULL DEFAULT 1.0")
+                db.execSQL("ALTER TABLE `health_profiles` ADD COLUMN `calibration_count` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

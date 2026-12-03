@@ -21,7 +21,8 @@ class CarbAndGiCalculator @Inject constructor() {
             val baseCarbs = baseCarbsPer100g[ingredient.name] ?: 0f
             val correction = cookingCorrectionsPer100g[ingredient.cookingMethod] ?: 0f
             val combined = maxOf(0f, baseCarbs + correction)
-            val totalCarbs = combined * maxOf(0f, ingredient.weightG) / 100f
+            val totalCarbs = ingredient.carbsG?.takeIf { it >= 0f }
+                ?: (combined * maxOf(0f, ingredient.weightG) / 100f)
             IngredientCarbDetail(
                 name = ingredient.name,
                 category = ingredient.category,

@@ -22,11 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -51,11 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -144,7 +141,7 @@ fun RecognitionLoadingScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.ErrorOutline,
+                                painter = painterResource(LucideR.drawable.lucide_ic_circle_alert),
                                 contentDescription = "错误",
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(38.dp),
@@ -185,7 +182,7 @@ fun RecognitionLoadingScreen(
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp),
@@ -208,7 +205,7 @@ fun RecognitionLoadingScreen(
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
+                                painter = painterResource(LucideR.drawable.lucide_ic_refresh_cw),
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
@@ -245,7 +242,7 @@ fun RecognitionLoadingScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
+                                    painter = painterResource(LucideR.drawable.lucide_ic_sparkles),
                                     contentDescription = "AI分析",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(28.dp),

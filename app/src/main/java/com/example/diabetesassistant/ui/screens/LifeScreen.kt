@@ -24,19 +24,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,8 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -76,23 +66,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
+import com.composables.icons.lucide.R as LucideR
 import com.example.diabetesassistant.data.local.entity.HealthProfile
 import com.example.diabetesassistant.data.local.preferences.UserPreferencesDataSource
 import com.example.diabetesassistant.data.model.InsulinType
 import com.example.diabetesassistant.data.repository.FoodRecordRepository
 import com.example.diabetesassistant.data.repository.UserRepository
+import com.example.diabetesassistant.domain.algorithm.AlgorithmConstants
+import com.example.diabetesassistant.domain.algorithm.GlucosePredictionEngine
+import com.example.diabetesassistant.domain.algorithm.InsulinTiming
 import com.example.diabetesassistant.ui.components.AmbientGlowBackground
 import com.example.diabetesassistant.ui.components.GlassCard
+import com.example.diabetesassistant.ui.components.SpringSegmentedCapsule
 import com.example.diabetesassistant.ui.theme.AppThemeMode
+import com.example.diabetesassistant.ui.theme.HealthPalette
+import com.example.diabetesassistant.ui.theme.tabular
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 data class ProfileUiState(
     val healthProfile: HealthProfile = HealthProfile(
@@ -107,7 +105,8 @@ data class ProfileUiState(
     val themeMode: AppThemeMode = AppThemeMode.FOLLOW_SYSTEM,
     val userAvatarUri: String = "",
     val userNickname: String = "健康生活家",
-    val dailyCarbTarget: Float = 130f,
+    val dailyCarbTarget: Float = 180f,
+    val preferredInsulinTiming: InsulinTiming = InsulinTiming.PRE_MEAL,
     val isSaved: Boolean = false,
 )
 
@@ -116,23 +115,24 @@ class LifeViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val userPreferencesDataSource: UserPreferencesDataSource,
     private val foodRecordRepository: FoodRecordRepository,
+    private val glucosePredictionEngine: GlucosePredictionEngine,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         viewModelScope.launch {
-            val profile = userRepository.getHealthProfile(1L) ?: HealthProfile(
-                userId = 1L,
-                diabetesType = "2型糖尿病",
-                insulinType = "速效",
-                insulinMin = 2f,
-                insulinMax = 10f,
-                weightKg = 68f,
-                heightCm = 172f,
-            )
-            _uiState.update { it.copy(healthProfile = profile) }
+            userPreferencesDataSource.signedInUserIdFlow
+                .flatMapLatest { userId ->
+                    userRepository.observeHealthProfile(userId ?: 1L)
+                }
+                .collect { profile ->
+                    if (profile != null) {
+                        _uiState.update { it.copy(healthProfile = profile) }
+                    }
+                }
         }
         viewModelScope.launch {
             userPreferencesDataSource.appThemeModeFlow.collect { mode ->
@@ -154,6 +154,11 @@ class LifeViewModel @Inject constructor(
                 _uiState.update { it.copy(dailyCarbTarget = target) }
             }
         }
+        viewModelScope.launch {
+            userPreferencesDataSource.preferredInsulinTimingFlow.collect { raw ->
+                _uiState.update { it.copy(preferredInsulinTiming = InsulinTiming.from(raw)) }
+            }
+        }
     }
 
     fun updateProfile(
@@ -161,16 +166,33 @@ class LifeViewModel @Inject constructor(
         insulinType: String,
         height: Float,
         weight: Float,
+        age: Int?,
     ) {
         viewModelScope.launch {
-            val updated = _uiState.value.healthProfile.copy(
+            val current = _uiState.value.healthProfile
+            val uid = userPreferencesDataSource.signedInUserIdFlow.firstOrNull() ?: current.userId
+            val nextK = if (current.calibrationCount == 0 && age != null) {
+                glucosePredictionEngine.coldStartKUser(age)
+            } else {
+                current.kUser
+            }
+            val updated = current.copy(
+                userId = uid,
                 diabetesType = diabetesType,
                 insulinType = insulinType,
                 heightCm = height,
                 weightKg = weight,
+                age = age,
+                kUser = nextK,
             )
             userRepository.saveHealthProfile(updated)
             _uiState.update { it.copy(healthProfile = updated, isSaved = true) }
+        }
+    }
+
+    fun updatePreferredInsulinTiming(timing: InsulinTiming) {
+        viewModelScope.launch {
+            userPreferencesDataSource.setPreferredInsulinTiming(timing.name)
         }
     }
 
@@ -299,10 +321,10 @@ fun LifeScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Person,
+                                            painter = painterResource(LucideR.drawable.lucide_ic_user),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(32.dp),
+                                            modifier = Modifier.size(30.dp),
                                         )
                                     }
                                 }
@@ -317,7 +339,7 @@ fun LifeScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.CameraAlt,
+                                        painter = painterResource(LucideR.drawable.lucide_ic_camera),
                                         contentDescription = "更换头像",
                                         tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(11.dp),
@@ -345,7 +367,7 @@ fun LifeScreen(
                                         modifier = Modifier.size(24.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Edit,
+                                            painter = painterResource(LucideR.drawable.lucide_ic_pencil),
                                             contentDescription = "修改昵称",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(14.dp),
@@ -361,27 +383,79 @@ fun LifeScreen(
                             }
                         }
 
-                        // 核心参数展示条
+                        // 核心代谢与临床校准参数展示条
+                        val effectiveIcr = (AlgorithmConstants.CARB_RATIO * state.healthProfile.carbRatioFactor).coerceIn(3f, 36f)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceAround,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("类型", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(state.healthProfile.diabetesType, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    text = state.healthProfile.diabetesType.removeSuffix("糖尿病").ifBlank { "2型" },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("胰岛素", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(state.healthProfile.insulinType, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("敏感度 k", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = "%.2f".format(state.healthProfile.kUser),
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = HealthPalette.brandGreen(),
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("参考 ICR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = "1:${effectiveIcr.roundToInt()}",
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = HealthPalette.brandGreen(),
+                                )
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("BMI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("%.1f".format(bmi), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    text = "%.1f".format(bmi),
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
+                        }
+
+                        // 注射时机默认记忆切换胶囊（带弹簧滑动动效）
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("默认注射时机", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    text = if (state.healthProfile.calibrationCount > 0) {
+                                        "已闭环校准 ${state.healthProfile.calibrationCount} 次"
+                                    } else {
+                                        "餐后反馈将自动同步至此系数"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            SpringSegmentedCapsule(
+                                items = InsulinTiming.entries,
+                                selectedItem = state.preferredInsulinTiming,
+                                labelSelector = { it.label },
+                                onSelect = { viewModel.updatePreferredInsulinTiming(it) },
+                                modifier = Modifier.width(156.dp),
+                            )
                         }
 
                         Button(
@@ -413,13 +487,13 @@ fun LifeScreen(
                 ) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
                         SettingItemRow(
-                            icon = Icons.Filled.TrackChanges,
+                            iconRes = LucideR.drawable.lucide_ic_target,
                             title = "每日目标碳水限额",
                             subtitle = "${state.dailyCarbTarget.toInt()}g (点击自定义每日控糖配额)",
                             onClick = { showCarbTargetDialog = true },
                         )
                         SettingItemRow(
-                            icon = Icons.Filled.DarkMode,
+                            iconRes = LucideR.drawable.lucide_ic_moon,
                             title = "外观显示模式",
                             subtitle = when (state.themeMode) {
                                 AppThemeMode.FOLLOW_SYSTEM -> "跟随系统"
@@ -429,19 +503,19 @@ fun LifeScreen(
                             onClick = { showThemeDialog = true },
                         )
                         SettingItemRow(
-                            icon = Icons.Filled.Description,
+                            iconRes = LucideR.drawable.lucide_ic_file_text,
                             title = "医疗健康免责声明",
                             subtitle = "非医疗处方建议规范说明",
                             onClick = { showDisclaimerDialog = true },
                         )
                         SettingItemRow(
-                            icon = Icons.Filled.Info,
+                            iconRes = LucideR.drawable.lucide_ic_info,
                             title = "关于软件",
                             subtitle = "糖控助手 v1.0 (纯私有离线版)",
                             onClick = { showAboutDialog = true },
                         )
                         SettingItemRow(
-                            icon = Icons.Filled.DeleteForever,
+                            iconRes = LucideR.drawable.lucide_ic_trash_2,
                             title = "重置本地餐食数据",
                             subtitle = "清空设备中所有历史拍照与测算分析",
                             tint = Color(0xFFD62828),
@@ -607,13 +681,15 @@ fun LifeScreen(
         var insulinType by remember { mutableStateOf(state.healthProfile.insulinType) }
         var heightText by remember { mutableStateOf((state.healthProfile.heightCm ?: 172f).toInt().toString()) }
         var weightText by remember { mutableStateOf((state.healthProfile.weightKg ?: 68f).toInt().toString()) }
+        var ageText by remember { mutableStateOf(state.healthProfile.age?.toString() ?: "") }
 
         AlertDialog(
             onDismissRequest = { showEditProfileDialog = false },
             title = { Text("修改个人健康档案", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("糖尿病类型", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("糖尿病类型", style = MaterialTheme.typography.labelMedium, color = HealthPalette.textSecondary())
+                    val brandGreen = HealthPalette.brandGreen()
                     listOf("2型糖尿病", "糖尿病前期", "1型糖尿病").chunked(2).forEach { rowTypes ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -621,25 +697,24 @@ fun LifeScreen(
                         ) {
                             rowTypes.forEach { type ->
                                 val isSelected = diabetesType == type
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { diabetesType = type },
-                                    modifier = Modifier.weight(1f),
-                                    label = {
-                                        Text(
-                                            text = type,
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) brandGreen else HealthPalette.chipSurface())
+                                        .clickable { diabetesType = type },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = type,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else HealthPalette.textPrimary(),
+                                    )
+                                }
                             }
                             if (rowTypes.size == 1) {
                                 Spacer(modifier = Modifier.weight(1f))
@@ -647,7 +722,7 @@ fun LifeScreen(
                         }
                     }
 
-                    Text("胰岛素类型", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("胰岛素类型", style = MaterialTheme.typography.labelMedium, color = HealthPalette.textSecondary())
                     listOf("速效", "短效", "长效", "未使用").chunked(2).forEach { rowTypes ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -655,34 +730,33 @@ fun LifeScreen(
                         ) {
                             rowTypes.forEach { type ->
                                 val isSelected = insulinType == type
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { insulinType = type },
-                                    modifier = Modifier.weight(1f),
-                                    label = {
-                                        Text(
-                                            text = type,
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) brandGreen else HealthPalette.chipSurface())
+                                        .clickable { insulinType = type },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = type,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else HealthPalette.textPrimary(),
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = heightText,
                             onValueChange = { heightText = it },
-                            label = { Text("身高 (cm)") },
+                            label = { Text("身高 cm") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             singleLine = true,
@@ -690,9 +764,17 @@ fun LifeScreen(
                         OutlinedTextField(
                             value = weightText,
                             onValueChange = { weightText = it },
-                            label = { Text("体重 (kg)") },
+                            label = { Text("体重 kg") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = ageText,
+                            onValueChange = { raw -> ageText = raw.filter { it.isDigit() }.take(3) },
+                            label = { Text("年龄") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(0.9f),
                             singleLine = true,
                         )
                     }
@@ -703,7 +785,8 @@ fun LifeScreen(
                     onClick = {
                         val h = heightText.toFloatOrNull() ?: 172f
                         val w = weightText.toFloatOrNull() ?: 68f
-                        viewModel.updateProfile(diabetesType, insulinType, h, w)
+                        val age = ageText.toIntOrNull()?.takeIf { it in 1..120 }
+                        viewModel.updateProfile(diabetesType, insulinType, h, w, age)
                         Toast.makeText(context, "健康档案已保存", Toast.LENGTH_SHORT).show()
                         showEditProfileDialog = false
                     }
@@ -851,7 +934,7 @@ fun LifeScreen(
 
 @Composable
 private fun SettingItemRow(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     subtitle: String,
     tint: Color? = null,
@@ -868,20 +951,20 @@ private fun SettingItemRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             tint = iconColor,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = titleColor)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(
-            imageVector = Icons.Filled.ChevronRight,
+            painter = painterResource(LucideR.drawable.lucide_ic_chevron_right),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
         )
     }
 }

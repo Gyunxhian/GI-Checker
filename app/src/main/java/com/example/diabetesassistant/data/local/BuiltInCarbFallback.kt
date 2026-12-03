@@ -35,7 +35,9 @@ object BuiltInCarbFallback {
         "烧麦" to 28.0f, "烧卖" to 28.0f, "油条" to 51.0f,
         "煎饼果子" to 23.0f, "煎饼" to 38.0f, "手抓饼" to 38.0f, "葱油饼" to 40.0f,
         "花卷" to 42.0f, "窝窝头" to 38.0f, "生煎包" to 26.0f, "春卷" to 28.0f,
-        "面包" to 52.0f, "全麦面包" to 43.0f, "米粉" to 25.0f, "肠粉" to 18.0f,
+        "面包" to 52.0f, "全麦面包" to 43.0f, "米粉" to 25.0f, "细米粉" to 25.0f, "干米粉" to 25.0f, "湿米粉" to 25.0f,
+        "桂林米粉" to 25.0f, "螺蛳粉" to 22.0f, "续面" to 25.0f, "续粉" to 25.0f, "加面" to 25.0f, "加粉" to 25.0f,
+        "肠粉" to 18.0f, "酸辣粉" to 18.0f, "宽粉" to 18.0f, "拉面" to 24.7f, "牛肉面" to 24.7f,
         "米线" to 23.0f, "熟米线" to 23.0f, "粉丝" to 14.0f, "熟粉丝" to 14.0f,
         "年糕" to 34.0f, "汤圆" to 33.0f, "元宵" to 35.0f,
         "燕麦" to 66.0f, "小米粥" to 8.4f, "白粥" to 9.8f,
@@ -52,7 +54,8 @@ object BuiltInCarbFallback {
         "茄子" to 5.9f, "青椒" to 5.8f, "彩椒" to 6.3f, "洋葱" to 9.3f, "大蒜" to 33.1f, "生姜" to 17.8f,
         "葱" to 7.0f, "蘑菇" to 3.3f, "香菇" to 5.2f, "金针菇" to 6.0f, "玉米" to 22.8f, "南瓜" to 5.3f,
         "苦瓜" to 4.6f, "冬瓜" to 2.6f, "花菜" to 4.5f, "豆角" to 7.1f, "豌豆" to 14.5f, "豆芽" to 5.9f,
-        "豆腐" to 1.9f, "北豆腐" to 2.3f, "南豆腐" to 1.1f, "豆干" to 6.8f, "莲藕" to 16.4f, "竹笋" to 3.6f,
+        "豆腐" to 1.9f, "北豆腐" to 2.3f, "南豆腐" to 1.1f, "豆干" to 6.8f, "腐竹" to 12.0f, "炸腐竹" to 10.0f,
+        "莲藕" to 16.4f, "竹笋" to 3.6f, "酸笋" to 3.0f, "花生" to 16.0f,
         "芋头" to 26.2f, "红薯" to 20.1f, "地瓜" to 20.1f, "山药" to 12.4f,
 
         // === 中文调料水果奶类 ===
@@ -89,7 +92,8 @@ object BuiltInCarbFallback {
         "youtiao" to 51.0f, "steamed twist roll" to 42.0f, "huajuan" to 42.0f, "chinese pancake" to 38.0f, "jianbing" to 23.0f,
         "scallion pancake" to 40.0f, "rice noodle roll" to 18.0f, "glass noodle" to 14.0f, "glass noodles" to 14.0f, "vermicelli" to 14.0f,
         "rice cake" to 34.0f, "tangyuan" to 33.0f,
-        "bread" to 52.0f, "whole wheat bread" to 43.0f, "dumpling wrapper" to 27.0f, "rice noodle" to 25.0f,
+        "bread" to 52.0f, "whole wheat bread" to 43.0f, "dumpling wrapper" to 27.0f,
+        "rice noodle" to 25.0f, "rice noodles" to 25.0f, "cooked rice noodles" to 25.0f, "fried tofu skin" to 10.0f,
         "oats" to 66.0f, "millet porridge" to 8.4f, "porridge" to 9.8f, "congee" to 9.8f,
 
         // === Cooked Dishes / Meats (English) ===

@@ -9,78 +9,60 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/**
- * 全局深色模式状态 CompositionLocal，供全量组件及色板透明访问
- */
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
-/**
- * 外观模式枚举（三选一，存储于 DataStore）
- * implementation_plan.md: "深色模式：三选一：跟随系统/浅色/深色"
- */
 enum class AppThemeMode {
-    /** 跟随系统 */
     FOLLOW_SYSTEM,
-
-    /** 强制浅色 */
     LIGHT,
-
-    /** 强制深色 */
     DARK,
 }
 
-// ─── 浅色方案（高对比医疗生命绿） ─────────────────────────────────────────
+// ─── 浅色方案（Clinical Minimalism 中性底盘 × 植物森绿品牌色） ─────────────
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF227B4E),
+    primary = Color(0xFF1B6B46),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F3ED),
-    onPrimaryContainer = Color(0xFF14241B),
-    secondary = Color(0xFF2E86C1),
+    primaryContainer = Color(0xFFE6F3EC),
+    onPrimaryContainer = Color(0xFF0E3B26),
+    secondary = Color(0xFF3730A3),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE1F0FA),
-    onSecondaryContainer = Color(0xFF1B4965),
-    tertiary = Color(0xFF82B53F),
+    secondaryContainer = Color(0xFFE0E7FF),
+    onSecondaryContainer = Color(0xFF1E1B4B),
+    tertiary = Color(0xFFB45309),
     onTertiary = Color.White,
-    background = Color(0xFFF6F9F7),
-    onBackground = Color(0xFF14241B),
-    surface = Color.White,
-    onSurface = Color(0xFF14241B),
-    surfaceVariant = Color(0xFFE8F3ED),
-    onSurfaceVariant = Color(0xFF485D51),
-    outline = Color(0xFF227B4E).copy(alpha = 0.22f),
-    error = HealthPalette.Danger,
+    background = Color(0xFFF8F9FA),
+    onBackground = Color(0xFF111827),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF111827),
+    surfaceVariant = Color(0xFFF1F3F5),
+    onSurfaceVariant = Color(0xFF64748B),
+    outline = Color(0xFFE8ECEF),
+    error = Color(0xFFDC2626),
     onError = Color.White,
 )
 
-// ─── 深色方案（高对比低眩光暗墨绿） ──────────────────────────────────
+// ─── 深色方案（Ultrahuman 式深石墨画布 × 克制森绿微光） ─────────────────────
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF4CAF7A),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF203127),
-    onPrimaryContainer = Color(0xFFEBF7F0),
-    secondary = Color(0xFF64B5F6),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF1A3344),
-    onSecondaryContainer = Color(0xFFBCE0FD),
-    tertiary = Color(0xFFA8D468),
-    onTertiary = Color(0xFF16231C),
-    background = Color(0xFF0E1612),
-    onBackground = Color(0xFFEBF7F0),
-    surface = Color(0xFF16231C),
-    onSurface = Color(0xFFEBF7F0),
-    surfaceVariant = Color(0xFF203127),
-    onSurfaceVariant = Color(0xFFA3BEAF),
-    outline = Color(0xFFA3BEAF).copy(alpha = 0.25f),
-    error = Color(0xFFE57373),
-    onError = Color.White,
+    primary = Color(0xFF34D399),
+    onPrimary = Color(0xFF052E1C),
+    primaryContainer = Color(0xFF123023),
+    onPrimaryContainer = Color(0xFFA7F3D0),
+    secondary = Color(0xFFA5B4FC),
+    onSecondary = Color(0xFF1E1B4B),
+    secondaryContainer = Color(0xFF1B1F36),
+    onSecondaryContainer = Color(0xFFE0E7FF),
+    tertiary = Color(0xFFFBBF24),
+    onTertiary = Color(0xFF2C2111),
+    background = Color(0xFF111214),
+    onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF181A1D),
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF22252A),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF26292E),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF3B0A0A),
 )
 
-/**
- * 全局主题入口。
- *
- * @param themeMode 外观模式（三选一，由 DataStore 偏好控制）
- * @param content   子组合树
- */
 @Composable
 fun DiabetesAssistantTheme(
     themeMode: AppThemeMode = AppThemeMode.FOLLOW_SYSTEM,

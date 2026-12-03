@@ -117,6 +117,12 @@ dependencies {
     implementation(libs.vico.compose.m3)
     implementation(libs.vico.core)
 
+    // 现代毛玻璃 / 无头原语 / Lucide 线性图标 / WorkManager 延迟通知
+    implementation(libs.haze)
+    implementation(libs.composables.core)
+    implementation(libs.icons.lucide)
+    implementation(libs.androidx.work.runtime.ktx)
+
     // 测试
     testImplementation(libs.junit)
     testImplementation(libs.org.jetbrains.kotlinx.coroutines.test)

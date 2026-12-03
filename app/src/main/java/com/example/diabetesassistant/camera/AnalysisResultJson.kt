@@ -6,7 +6,7 @@ import com.example.diabetesassistant.domain.algorithm.FocusPeriod
 import com.example.diabetesassistant.domain.algorithm.InsulinBandResult
 
 /**
- * 完整餐食分析计算快照数据模型（用于真实持久化到 Room 及多页面反序列化）。
+ * 完整餐食分析计算快照数据模型（完全向后兼容本地已有 Room 数据库 v6/v7 历史记录）。
  */
 data class AnalysisResultJson(
     val totalCarbIntake: Float = 0f,
@@ -18,6 +18,17 @@ data class AnalysisResultJson(
     val meatIntake: Float? = null,
     val insulinType: String = "RAPID",
     val bloodSugarStart: Float = 5.0f,
+    val preMealBgOptional: Float? = null,
+    val manualStapleCarbsG: Float? = null,
+    val actualInsulinDoseIU: Float? = null,
+    val insulinTiming: String? = null,
+    val stressTags: List<String>? = null,
+    val overallConfidence: String? = null,
+    val postMealFeedbackStatus: String? = null,
+    val postMealActualBg: Float? = null,
+    val calibrationBaseKUser: Float? = null,
+    val calibrationBaseCarbRatioFactor: Float? = null,
+    val calibrationBaseCount: Int? = null,
     val recognitionResult: DishRecognitionResult? = null,
     val curvePoints: List<BloodSugarPoint>? = null,
     val insulinBand: InsulinBandResult? = null,

@@ -16,21 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -60,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.R as LucideR
 
 /**
  * 认证与引导模式。
@@ -165,10 +156,13 @@ private fun AuthEntryContent(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (authState.isRegisterMode) Icons.Default.Person else Icons.Default.Lock,
+                            painter = painterResource(
+                                if (authState.isRegisterMode) LucideR.drawable.lucide_ic_user
+                                else LucideR.drawable.lucide_ic_lock
+                            ),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 }
@@ -368,10 +362,10 @@ private fun OnboardingContent(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.HealthAndSafety,
+                                    painter = painterResource(LucideR.drawable.lucide_ic_heart_pulse),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(34.dp),
                                 )
                             }
                         }
@@ -411,17 +405,17 @@ private fun OnboardingContent(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 OnboardFeatureRow(
-                                    icon = Icons.Filled.CameraAlt,
+                                    iconRes = LucideR.drawable.lucide_ic_camera,
                                     title = "多餐盘视觉识别",
                                     desc = "拍照或选图识别多道菜品，精准拆解食材与碳水",
                                 )
                                 OnboardFeatureRow(
-                                    icon = Icons.Filled.ShowChart,
+                                    iconRes = LucideR.drawable.lucide_ic_trending_up,
                                     title = "动力学曲线模拟",
-                                    desc = "真实 Gamma 模型推演餐后 180 分钟波动轨迹",
+                                    desc = "归一化代谢动力学模型推演餐后 240 分钟 ΔG 波动区间",
                                 )
                                 OnboardFeatureRow(
-                                    icon = Icons.Filled.Shield,
+                                    iconRes = LucideR.drawable.lucide_ic_shield_check,
                                     title = "胰岛素安全区",
                                     desc = "评估药物作用重合时段，助力规避低血糖风险",
                                 )
@@ -443,7 +437,7 @@ private fun OnboardingContent(
                         ) {
                             Text("开启健康之旅", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(painterResource(LucideR.drawable.lucide_ic_arrow_right), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         }
                     }
 
@@ -455,10 +449,10 @@ private fun OnboardingContent(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
+                                    painter = painterResource(LucideR.drawable.lucide_ic_sparkles),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp),
+                                    modifier = Modifier.size(26.dp),
                                 )
                             }
                         }
@@ -519,10 +513,10 @@ private fun OnboardingContent(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.Shield,
+                                    painter = painterResource(LucideR.drawable.lucide_ic_shield_check),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp),
+                                    modifier = Modifier.size(26.dp),
                                 )
                             }
                         }
@@ -586,7 +580,10 @@ private fun OnboardingContent(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Icon(
-                                    imageVector = if (disclaimerAccepted) Icons.Default.CheckCircle else Icons.Default.Check,
+                                    painter = painterResource(
+                                        if (disclaimerAccepted) LucideR.drawable.lucide_ic_circle_check
+                                        else LucideR.drawable.lucide_ic_check
+                                    ),
                                     contentDescription = null,
                                     tint = if (disclaimerAccepted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -903,7 +900,7 @@ private fun StepIndicator(currentPage: OnboardingPage) {
 
 @Composable
 private fun OnboardFeatureRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     desc: String,
 ) {
@@ -919,10 +916,10 @@ private fun OnboardFeatureRow(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -996,7 +993,7 @@ private fun OnboardingNav(
                     .height(46.dp),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(15.dp),

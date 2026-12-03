@@ -38,4 +38,12 @@ data class HealthProfile(
     val weightKg: Float?,
     @ColumnInfo(name = "height_cm")
     val heightCm: Float?,
+    @ColumnInfo(name = "age")
+    val age: Int? = null,
+    @ColumnInfo(name = "k_user", defaultValue = "1.0")
+    val kUser: Float = 1.0f,
+    @ColumnInfo(name = "carb_ratio_factor", defaultValue = "1.0")
+    val carbRatioFactor: Float = 1.0f,
+    @ColumnInfo(name = "calibration_count", defaultValue = "0")
+    val calibrationCount: Int = 0,
 )

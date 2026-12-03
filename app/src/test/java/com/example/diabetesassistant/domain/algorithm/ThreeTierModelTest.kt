@@ -249,4 +249,39 @@ class ThreeTierModelTest {
         val gi = calculator.calculateWeightedGi(details, stapleIntake = 1.0f, vegIntake = 1.0f, meatIntake = 1.0f)
         assertEquals(100f, gi, 0.0001f)
     }
+
+    @Test
+    fun gsonStage1PartialDishJson_sanitizedAllowsCopyWithoutNullParameterCrash() {
+        // Stage 1 仅返回 box_2d 而不返回 ingredients；Gson Unsafe 反序列化会把 ingredients 置为运行时 null
+        val stage1Json = """{"dishes":[{"dish_name":"螺蛳粉（主碗）","category":"主食","image_index":0,"box_2d":[120,80,780,680]}]}"""
+        val parsed = Gson().fromJson(stage1Json, DishRecognitionResult::class.java).sanitized()
+
+        val copiedDish = parsed.dishes.first().copy(croppedImagePath = "/tmp/crop.jpg")
+        assertEquals("螺蛳粉（主碗）", copiedDish.dishName)
+        assertTrue(copiedDish.ingredients.isEmpty())
+        assertEquals("/tmp/crop.jpg", copiedDish.croppedImagePath)
+    }
+
+    @Test
+    fun extractCarbBreakdown_includesManualStapleCarbsInStapleBucket() {
+        val vegDish = Dish(
+            dishName = "清炒蔬菜",
+            ingredients = listOf(
+                Ingredient(name = "小白菜", category = "素", weightG = 200f, cookingMethod = "炒", giValue = 15f, carbsG = 14.0f),
+            )
+        )
+        val record = AnalysisResultJson(
+            totalCarbIntake = 57.0f,
+            manualStapleCarbsG = 43.0f,
+            stapleIntake = 1.0f,
+            vegIntake = 1.0f,
+            meatIntake = 1.0f,
+            recognitionResult = DishRecognitionResult(dishes = listOf(vegDish)),
+        )
+
+        val (stapleC, vegC, meatC) = extractCarbBreakdown(record)
+        assertEquals(43.0f, stapleC, 0.1f)
+        assertEquals(14.0f, vegC, 0.1f)
+        assertEquals(0.0f, meatC, 0.1f)
+    }
 }

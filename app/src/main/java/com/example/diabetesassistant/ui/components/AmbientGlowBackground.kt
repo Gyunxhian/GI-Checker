@@ -20,108 +20,76 @@ import com.example.diabetesassistant.ui.theme.HealthPalette
 import com.example.diabetesassistant.ui.theme.LocalIsDarkTheme
 
 /**
- * 现代 Vita 灵动轻愈风格的动态弥散光晕背景 (Ambient Mesh Aurora Background)。
- * 在底色画板上渲染缓慢流动的薄荷绿、淡薰衣草紫与温暖蜜桃色呼吸光球，
- * 为表层的 AGSL 真实毛玻璃卡片提供丰富的背光与折射色彩。
+ * 临床极简中性画布 × 克制植物森绿局部点缀微光背景
+ * 参考 Ultrahuman 在中性底色右上角与顶部融入克制的森绿径向极光晕染，
+ * 保留品牌绿色调性的同时确保前景数字与曲线对比度锐利清晰。
  */
 @Composable
 fun AmbientGlowBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "ambientGlow")
+    val infiniteTransition = rememberInfiniteTransition(label = "focalEmeraldAura")
 
-    // 缓慢流动的相位偏移 (14秒柔和周期)
     val phaseA by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 12000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "phaseA",
-    )
-
-    val phaseB by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "phaseB",
+        label = "auraPhaseA",
     )
 
     val isDark = LocalIsDarkTheme.current
     val canvasBg = HealthPalette.canvasBackground(isDark)
-    val auraMint = HealthPalette.auraMint(isDark)
-    val auraLavender = HealthPalette.auraLavender(isDark)
-    val auraPeach = HealthPalette.auraPeach(isDark)
+    val auraPrimary = HealthPalette.auraMint(isDark)
+    val auraSecondary = HealthPalette.auraLavender(isDark)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(canvasBg)
+            .background(canvasBg),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val canvasW = size.width
             val canvasH = size.height
 
-            // 1. 顶部流动光团：柔和薄荷青光晕
-            val mintCenter = Offset(
-                x = canvasW * (0.25f + phaseA * 0.25f),
-                y = canvasH * (0.12f + phaseB * 0.10f),
+            // 顶部右侧柔和植物森绿呼吸径向光晕 (Focal Emerald Aura)
+            val focalCenter = Offset(
+                x = canvasW * (0.82f - phaseA * 0.14f),
+                y = canvasH * (0.06f + phaseA * 0.05f),
             )
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        auraMint,
-                        auraMint.copy(alpha = auraMint.alpha * 0.40f),
+                        auraPrimary.copy(alpha = auraPrimary.alpha * 1.35f),
+                        auraPrimary.copy(alpha = auraPrimary.alpha * 0.42f),
                         Color.Transparent,
                     ),
-                    center = mintCenter,
-                    radius = canvasW * 0.65f,
+                    center = focalCenter,
+                    radius = canvasW * 0.80f,
                 ),
-                center = mintCenter,
-                radius = canvasW * 0.65f,
+                center = focalCenter,
+                radius = canvasW * 0.80f,
             )
 
-            // 2. 右侧居中流动光团：淡薰衣草紫光晕
-            val lavenderCenter = Offset(
-                x = canvasW * (0.85f - phaseB * 0.20f),
-                y = canvasH * (0.38f + phaseA * 0.15f),
+            // 底部左侧温和光韵呼应
+            val secondaryCenter = Offset(
+                x = canvasW * (0.14f + phaseA * 0.09f),
+                y = canvasH * 0.86f,
             )
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        auraLavender,
-                        auraLavender.copy(alpha = auraLavender.alpha * 0.35f),
+                        auraSecondary.copy(alpha = auraSecondary.alpha * 1.2f),
                         Color.Transparent,
                     ),
-                    center = lavenderCenter,
-                    radius = canvasW * 0.70f,
+                    center = secondaryCenter,
+                    radius = canvasW * 0.62f,
                 ),
-                center = lavenderCenter,
-                radius = canvasW * 0.70f,
-            )
-
-            // 3. 底部温暖光团：柔蜜桃/暖杏光晕
-            val peachCenter = Offset(
-                x = canvasW * (0.20f + phaseB * 0.35f),
-                y = canvasH * (0.75f - phaseA * 0.12f),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        auraPeach,
-                        auraPeach.copy(alpha = auraPeach.alpha * 0.30f),
-                        Color.Transparent,
-                    ),
-                    center = peachCenter,
-                    radius = canvasW * 0.75f,
-                ),
-                center = peachCenter,
-                radius = canvasW * 0.75f,
+                center = secondaryCenter,
+                radius = canvasW * 0.62f,
             )
         }
 

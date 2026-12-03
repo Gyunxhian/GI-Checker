@@ -66,6 +66,32 @@ class AnalyzeFoodPromptTest {
     }
 
     @Test
+    fun twoStagePrompts_coverBox2dAndStapleFirstPrecision() {
+        val stage1 = AnalyzeFoodUseCase.STAGE1_DETECT_PROMPT
+        assertTrue(stage1.contains("box_2d"))
+        assertTrue(stage1.contains("主食"))
+        assertTrue(stage1.contains("粉面饭"))
+
+        val stage2 = AnalyzeFoodUseCase.buildStage2EstimatePrompt(emptyList())
+        assertTrue(stage2.contains("carbs_g"))
+        assertTrue(stage2.contains("confidence"))
+        assertTrue(stage2.contains("螺蛳粉"))
+        assertTrue(stage2.contains("续面") || stage2.contains("加粉"))
+        assertTrue(stage2.contains("250~400g"))
+    }
+
+    @Test
+    fun prompts_enforceSeparateSideBowlsAndSubmergedNoodleVolume() {
+        val stage1 = AnalyzeFoodUseCase.STAGE1_DETECT_PROMPT
+        assertTrue("Stage1 must explicitly ask to separate main bowl and side extra noodle bowl",
+            stage1.contains("加粉") && stage1.contains("续面"))
+
+        val fallbackPrompt = AnalyzeFoodUseCase.FOOD_ANALYSIS_PROMPT
+        assertTrue("Fallback prompt must mention submerged soup noodles and extra noodle bowl",
+            fallbackPrompt.contains("螺蛳粉") && fallbackPrompt.contains("续粉") && fallbackPrompt.contains("250~400g"))
+    }
+
+    @Test
     fun foodAnalysisPrompt_specifiesJsonContractAndFields() {
         val prompt = AnalyzeFoodUseCase.FOOD_ANALYSIS_PROMPT
 

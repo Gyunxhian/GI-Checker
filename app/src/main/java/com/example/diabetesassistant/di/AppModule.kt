@@ -69,6 +69,7 @@ object AppModule {
             DiabetesDatabase.MIGRATION_3_4,
             DiabetesDatabase.MIGRATION_4_5,
             DiabetesDatabase.MIGRATION_5_6,
+            DiabetesDatabase.MIGRATION_6_7,
         ).fallbackToDestructiveMigration(true)
             .fallbackToDestructiveMigrationOnDowngrade(true)
             .addCallback(
@@ -281,6 +282,8 @@ object AppModule {
         bloodSugarPredictor: BloodSugarPredictor,
         insulinBandCalculator: InsulinBandCalculator,
         focusPeriodAnalyzer: FocusPeriodAnalyzer,
+        glucosePredictionEngine: com.example.diabetesassistant.domain.algorithm.GlucosePredictionEngine,
+        bitmapCropper: com.example.diabetesassistant.camera.BitmapCropper,
     ): AnalyzeFoodUseCase {
         return AnalyzeFoodUseCase(
             nutritionRepository = nutritionRepository,
@@ -290,6 +293,8 @@ object AppModule {
             bloodSugarPredictor = bloodSugarPredictor,
             insulinBandCalculator = insulinBandCalculator,
             focusPeriodAnalyzer = focusPeriodAnalyzer,
+            glucosePredictionEngine = glucosePredictionEngine,
+            bitmapCropper = bitmapCropper,
         )
     }
 

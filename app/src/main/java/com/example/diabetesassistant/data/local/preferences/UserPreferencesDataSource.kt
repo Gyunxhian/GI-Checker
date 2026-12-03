@@ -71,6 +71,13 @@ open class UserPreferencesDataSource @Inject constructor(
     }
 
     /**
+     * 用户偏好的胰岛素注射时机 ("PRE_MEAL" 餐前注射 / "POST_MEAL" 餐后追加)。
+     */
+    val preferredInsulinTimingFlow: Flow<String> = dataStore.data.map { prefs ->
+        prefs[PreferencesKeys.PREFERRED_INSULIN_TIMING] ?: "PRE_MEAL"
+    }
+
+    /**
      * 原子更新会话状态。
      */
     open suspend fun setSessionState(
@@ -138,6 +145,13 @@ open class UserPreferencesDataSource @Inject constructor(
     suspend fun setDailyCarbTarget(target: Float) {
         dataStore.edit { prefs -> prefs[PreferencesKeys.DAILY_CARB_TARGET] = target }
     }
+
+    /**
+     * 记忆用户偏好的胰岛素注射时机。
+     */
+    suspend fun setPreferredInsulinTiming(timing: String) {
+        dataStore.edit { prefs -> prefs[PreferencesKeys.PREFERRED_INSULIN_TIMING] = timing }
+    }
 }
 
 /**
@@ -178,4 +192,9 @@ object PreferencesKeys {
      * 每日目标碳水限额键。
      */
     val DAILY_CARB_TARGET = floatPreferencesKey("daily_carb_target")
+
+    /**
+     * 偏好的胰岛素注射时机键。
+     */
+    val PREFERRED_INSULIN_TIMING = stringPreferencesKey("preferred_insulin_timing")
 }
